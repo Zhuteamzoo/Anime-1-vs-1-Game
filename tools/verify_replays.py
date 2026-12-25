@@ -1,0 +1,57 @@
+"""Play recorded matches back and compare every checksum.
+
+Run with: uv run python -m tools.verify_replays tests/replays
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+from game import replay
+from game.data_files import load_config
+from sim import columns as c
+
+
+def verify(paths: list[Path]) -> dict:
+    config = load_config()
+    result = {"checked": 0, "failures": [], "ticks": 0, "checksums": 0}
+    result |= {"finished": 0, "with_blocks": 0, "with_timeout": 0, "with_double_fall": 0}
+    for path in paths:
+        seen = set()
+
+        def watch(match, fighter, seen=seen):
+            if (
+                (fighter[0, :, c.STATE] == c.BLOCK_STUN) & (fighter[0, :, c.STATE_TICK] == 0)
+            ).any():
+                seen.add("with_blocks")
+            if match[0, c.PHASE] != c.FIGHT:
+                if match[0, c.TIMER] == 0:
+                    seen.add("with_timeout")
+                if (fighter[0, :, c.HEALTH] == 0).all():
+                    seen.add("with_double_fall")
+                if match[0, c.PHASE] == c.OVER:
+                    seen.add("finished")
+
+        try:
+            recording = replay.load(path)
+            replay.play(recording, config, watch)
+        except replay.ReplayError as error:
+            result["failures"].append(f"{path.name}: {error}")
+            continue
+        result["checked"] += 1
+        result["ticks"] += len(recording.inputs)
+        result["checksums"] += len(recording.checks)
+        for name in seen:
+            result[name] += 1
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--part", type=int, default=0)
+    parser.add_argument("--parts", type=int, default=1)
+    args = parser.parse_args()
+    outcome = verify(sorted(args.folder.glob("*.npz"))[args.part :: args.parts])
+    print(json.dumps(outcome))
+    raise SystemExit(1 if outcome["failures"] else 0)

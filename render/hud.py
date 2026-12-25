@@ -6,14 +6,35 @@ import pygame
 REFRESH_FRAMES = 15
 
 
-class TimingText:
-    def __init__(self, ctx: moderngl.Context):
+class TextCache:
+    """Turns text into textures, keeping the ones used recently."""
+
+    def __init__(self, ctx: moderngl.Context, limit: int = 64):
         self.ctx = ctx
+        self.limit = limit
+        self._fonts: dict[int, pygame.Font] = {}
+        self._textures: dict[tuple[str, int], moderngl.Texture] = {}
+
+    def get(self, text: str, pixels: int) -> moderngl.Texture:
+        key = (text, pixels)
+        if key not in self._textures:
+            if len(self._textures) >= self.limit:
+                self._textures.pop(next(iter(self._textures))).release()
+            if pixels not in self._fonts:
+                self._fonts[pixels] = pygame.Font(None, pixels)
+            image = self._fonts[pixels].render(text, True, (255, 255, 255))
+            texture = self.ctx.texture(image.get_size(), 4, pygame.image.tobytes(image, "RGBA"))
+            texture.filter = (moderngl.NEAREST, moderngl.NEAREST)
+            self._textures[key] = texture
+        return self._textures[key]
+
+
+class FrameTimes:
+    """The frame time line shown on screen, updated a few times a second."""
+
+    def __init__(self):
         self.times: list[float] = []
         self.label = "Frame work: measuring"
-        self.texture: moderngl.Texture | None = None
-        self._drawn: tuple[str, int] | None = None
-        self._fonts: dict[int, pygame.Font] = {}
 
     def record(self, ms: float) -> None:
         self.times.append(ms)
@@ -21,21 +42,3 @@ class TimingText:
             average = sum(self.times) / len(self.times)
             self.label = f"Frame work: {average:.1f} ms   worst {max(self.times):.1f} ms"
             self.times.clear()
-
-    def prepare(self, scale: int, extra: str) -> moderngl.Texture:
-        """Return the text as a texture, redrawing it only when it changes."""
-        wanted = (self.label + extra, scale)
-        if wanted != self._drawn:
-            if scale not in self._fonts:
-                self._fonts[scale] = pygame.Font(None, 11 * scale)
-            image = self._fonts[scale].render(wanted[0], True, (255, 255, 255))
-            data = pygame.image.tobytes(image, "RGBA")
-            if self.texture is None or self.texture.size != image.get_size():
-                if self.texture is not None:
-                    self.texture.release()
-                self.texture = self.ctx.texture(image.get_size(), 4, data)
-                self.texture.filter = (moderngl.NEAREST, moderngl.NEAREST)
-            else:
-                self.texture.write(data)
-            self._drawn = wanted
-        return self.texture

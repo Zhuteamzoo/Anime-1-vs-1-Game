@@ -2,6 +2,7 @@
 // Bends the picture around each shockwave ring, then adds the glow.
 uniform sampler2D u_scene;
 uniform sampler2D u_glow;
+uniform float u_glow_strength;
 uniform vec4 u_waves[4];  // x, y, radius, strength in game pixels
 in vec2 v_uv;
 out vec4 f_color;
@@ -23,6 +24,6 @@ void main() {
         shine += ring;
     }
     vec2 uv = (pixel - shift) / size;
-    vec3 color = texture(u_scene, uv).rgb + texture(u_glow, uv).rgb * 0.9;
+    vec3 color = texture(u_scene, uv).rgb + texture(u_glow, uv).rgb * u_glow_strength;
     f_color = vec4(color + shine * vec3(0.010, 0.013, 0.018), 1.0);
 }

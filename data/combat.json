@@ -1,0 +1,37 @@
+{
+  "stage": { "width": 960, "max_separation": 440, "start_gap": 200 },
+  "match": {
+    "health": 1000,
+    "round_ticks": 3600,
+    "wins_needed": 2,
+    "max_rounds": 5,
+    "intermission_ticks": 120
+  },
+  "movement": {
+    "walk_forward": 2,
+    "walk_back": 1.5,
+    "dash_speed": 4,
+    "dash_ticks": 14,
+    "jump_speed": 7,
+    "gravity_units": 90,
+    "jump_sideways": 2
+  },
+  "body": { "width": 28, "stand_height": 56, "crouch_height": 38 },
+  "attacks": {
+    "light": {
+      "startup": 5, "active": 3, "recovery": 9, "damage": 40, "reach": 26,
+      "bottom": 28, "top": 40, "hit_stun": 15, "block_stun": 10, "push": 12,
+      "must_crouch_block": false
+    },
+    "heavy": {
+      "startup": 12, "active": 4, "recovery": 20, "damage": 90, "reach": 36,
+      "bottom": 24, "top": 44, "hit_stun": 25, "block_stun": 16, "push": 24,
+      "must_crouch_block": false
+    },
+    "low": {
+      "startup": 7, "active": 3, "recovery": 13, "damage": 50, "reach": 30,
+      "bottom": 0, "top": 14, "hit_stun": 17, "block_stun": 11, "push": 16,
+      "must_crouch_block": true
+    }
+  }
+}

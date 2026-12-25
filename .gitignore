@@ -3,7 +3,8 @@
 # Builds
 build/
 dist/
-# Measurements and caches
+# Measurements, recorded play and caches
+/replays/
 benchmarks/
 __pycache__/
 .pytest_cache/

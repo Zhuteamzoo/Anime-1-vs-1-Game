@@ -22,12 +22,17 @@ uv lives in `~/.local/bin`, which may not be on the PATH. Run everything from th
 | Test | `uv run pytest` |
 | Check code | `uv run ruff check . && uv run ruff format --check .` |
 | Package | `uv run pyinstaller --noconfirm tools/game.spec` (writes `dist/Fighting Game Test.app`) |
+| Check move data | `uv run python -m tools.check_data` |
+| Verify replays | `uv run python -m tools.verify_replays tests/replays` |
+| Record test replays again | `uv run python -m tools.record_replays` (only after a deliberate rules or data change) |
 | Benchmark source | `uv run python -m game.main --benchmark 60 --report "$PWD/benchmarks/source.json"` |
 | Benchmark app | `open -W -n "dist/Fighting Game Test.app" --args --benchmark 60 --report "$PWD/benchmarks/app.json"` |
 
 Add `--fullscreen` to benchmark in full screen. Rebuild the app before benchmarking it.
 
-Keys: A/D or arrows move, Space shockwave, T stress mode, H frame time, F full screen, Esc quit.
+Keys for player 1 / player 2: move W A S D / arrows, Light C / `,`, Heavy V / `.`, Dash B / `/`. Down + Light is Low. Reserved: Special Z / K, Super X / L, Throw G / `;`.
+
+Shared keys: 1 2 3 body, hurt and hit boxes, P pause, O step, R new match, Space shockwave, T stress mode, H frame time, F full screen, Esc quit.
 
 ## Simulation rules
 
@@ -36,6 +41,9 @@ Keys: A/D or arrows move, Space shockwave, T stress mode, H frame time, F full s
 - **Seeded randomness:** any random choice uses a seed stored with the match.
 - **One simulation:** state lives in arrays with a slot per match. The game runs one match, training runs many. Never write a second version.
 - **Two run modes:** from milestone 4, Numba compiles the same functions for training. A test must show identical results in both modes.
+- **Change `RULES_VERSION`** (`sim/columns.py`) when a change could alter how a fight plays out.
+- **Move data** lives in `data/combat.json`, never in the logic.
+- **No classes, dictionaries or text inside a tick**, so Numba can compile it.
 - `sim` never imports graphics, sound, window, input or clock code. `tests/test_folder_rules.py` enforces this.
 
 ## Folder rules
@@ -64,6 +72,6 @@ Create a folder only when a milestone needs it.
 
 ## Tool versions
 
-Python 3.13 managed by uv 0.14.0, not Anaconda. Exact versions are pinned in `pyproject.toml` and `uv.lock`: pygame-ce 2.5.9 (never also install pygame), ModernGL 5.13.0 (stay below 6), NumPy 2.5.5, pytest 9.2.0, Ruff 0.17.8, PyInstaller 6.22.3.
+Python 3.13 managed by uv 0.14.0, not Anaconda. Exact versions are pinned in `pyproject.toml` and `uv.lock`: pygame-ce 2.5.9 (never also install pygame), ModernGL 5.13.0 (stay below 6), NumPy 2.5.5, pytest 9.2.0, Ruff 0.17.8, PyInstaller 6.22.3, and Pydantic 2.14.4 for development only.
 
 PyTorch, Numba, Stable-Baselines3 and the other training tools wait until milestone 4. PyTorch never goes in the shipped app.

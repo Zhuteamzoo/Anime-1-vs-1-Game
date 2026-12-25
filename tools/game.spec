@@ -9,11 +9,12 @@ analysis = Analysis(
     [str(ROOT / "game" / "main.py")],
     pathex=[str(ROOT)],
     datas=[
+        (str(ROOT / "data" / "combat.json"), "data"),
         (str(ROOT / "render" / "shaders"), "render/shaders"),
         (str(ROOT / "render" / "sprites"), "render/sprites"),
     ],
     hiddenimports=["glcontext"],  # ModernGL loads this by name while running
-    excludes=["tkinter", "pytest"],
+    excludes=["tkinter", "pytest", "pydantic"],
 )
 exe = EXE(
     PYZ(analysis.pure),

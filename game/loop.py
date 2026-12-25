@@ -1,6 +1,6 @@
 """Fixed 60-tick clock, independent of how often frames are drawn."""
 
-from sim.state import TICKS_PER_SECOND
+from sim.columns import TICKS_PER_SECOND
 
 NS_PER_SECOND = 1_000_000_000
 

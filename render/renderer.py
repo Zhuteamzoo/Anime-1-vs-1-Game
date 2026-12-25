@@ -1,30 +1,34 @@
-"""Draws the scene: background, fighter, particles, glow, distortion, enlarge, text."""
+"""Draws the match: background, fighters, particles, glow, distortion, enlarge, text."""
 
 import moderngl
-import pygame
 
-from render.hud import TimingText
+from render import match_hud
+from render.boxes import fighter_rects
+from render.camera import camera_left
+from render.hud import FrameTimes, TextCache
 from render.particles import FLOOR_Y, Particles
 from render.shockwaves import MAX_WAVES, Shockwaves
 from render.viewport import GAME_HEIGHT, GAME_WIDTH, fit
+from sim import columns as c
 
 GAME_SIZE = (GAME_WIDTH, GAME_HEIGHT)
 GLOW_SIZE = (GAME_WIDTH // 2, GAME_HEIGHT // 2)
-FEET_ROW = 92  # row of the fighter's soles on its 96 x 96 canvas
 STRESS_WAVE_GAP = 0.17  # seconds; keeps all four shockwaves alive
 BORDER = (0.02, 0.02, 0.035)
 
 
 class Renderer:
-    def __init__(self, ctx: moderngl.Context, shaders: dict[str, str], fighter: pygame.Surface):
+    def __init__(self, ctx: moderngl.Context, shaders: dict[str, str]):
         self.ctx = ctx
         self.particles = Particles()
         self.waves = Shockwaves()
-        self.timing = TimingText(ctx)
+        self.text = TextCache(ctx)
+        self.timing = FrameTimes()
         self.viewport = fit(*GAME_SIZE)
         self.stress = False
         self.show_timing = True
-        self.fighter_x = GAME_WIDTH / 2
+        self.show_boxes: set[str] = set()
+        self.centre = (GAME_WIDTH / 2, FLOOR_Y - 28)
         self._next_wave = 0.0
 
         def full_screen_pass(fragment: str) -> moderngl.VertexArray:
@@ -39,6 +43,7 @@ class Renderer:
         self.sprite = ctx.vertex_array(
             ctx.program(shaders["sprite.vert"], shaders["sprite.frag"]), []
         )
+        self.rect = ctx.vertex_array(ctx.program(shaders["sprite.vert"], shaders["rect.frag"]), [])
         self.particle_buffer = ctx.buffer(reserve=self.particles.vertices.nbytes, dynamic=True)
         particle_program = ctx.program(shaders["particle.vert"], shaders["particle.frag"])
         self.particle_batch = ctx.vertex_array(
@@ -62,50 +67,68 @@ class Renderer:
         self.glow_b = target(GLOW_SIZE, smooth=True)
         self.final = target(GAME_SIZE, smooth=False)
 
-        self.fighter = ctx.texture(fighter.get_size(), 4, pygame.image.tobytes(fighter, "RGBA"))
-        self.fighter.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    def toggle_boxes(self, name: str) -> None:
+        self.show_boxes ^= {name}
 
     def shockwave(self) -> None:
-        x, y = self.fighter_x, FLOOR_Y - 28
-        self.waves.trigger(x, y)
-        self.particles.burst(x, y)
+        self.waves.trigger(*self.centre)
+        self.particles.burst(*self.centre)
 
     def record_time(self, ms: float) -> None:
         self.timing.record(ms)
 
-    def draw(self, fighter_x: float, facing: int, seconds: float, pixels: tuple[int, int]) -> None:
-        """fighter_x is in game pixels; pixels is the window size in real screen pixels."""
-        self.fighter_x = fighter_x
+    def draw(self, match, fighter, previous, fraction, rules, moves, paused, seconds, pixels):
+        """match and fighter are one match's rows, read only. previous is the last tick's
+        fighter rows; fraction blends between the two so movement looks even."""
+        shown = fighter.copy()
+        for column in (c.X, c.Y):
+            start = previous[:, column]
+            shown[:, column] = start + (fighter[:, column] - start) * fraction
+        x_0, x_1 = (float(v) / c.UNITS_PER_PIXEL for v in shown[:, c.X])
+        camera = camera_left(x_0, x_1, int(rules[c.R_STAGE_WIDTH]) / c.UNITS_PER_PIXEL)
+        self.centre = ((x_0 + x_1) / 2 - camera, FLOOR_Y - 28)
+
         if self.stress:
             self._next_wave -= seconds
             if self._next_wave <= 0:
                 self._next_wave = STRESS_WAVE_GAP
                 self.shockwave()
-        self.particles.update(seconds)
-        self.waves.update(seconds)
+        if not paused:
+            self.particles.update(seconds)
+            self.waves.update(seconds)
 
-        self._draw_scene(fighter_x, facing)
+        effects = self.stress or self.waves.active > 0
+        self._draw_scene(
+            fighter_rects(shown, rules, moves, camera, self.show_boxes), camera, effects
+        )
         self._draw_glow()
-        self._draw_distortion()
-        self._draw_to_window(pixels)
+        self._draw_distortion(effects)
+        self._draw_to_window(match, fighter, rules, paused, pixels)
 
-    def _draw_scene(self, fighter_x: float, facing: int) -> None:
+    def _draw_rects(self, rects, target_size) -> None:
+        program = self.rect.program
+        program["u_target"] = target_size
+        for rect, color in rects:
+            program["u_rect"] = rect
+            program["u_color"] = color
+            self.rect.render(moderngl.TRIANGLE_STRIP, vertices=4)
+
+    def _draw_scene(self, rects, camera: int, effects: bool) -> None:
         self.scene.use()
         self.ctx.disable(moderngl.BLEND)
+        self.background.program["u_camera"] = camera
         self.background.render(moderngl.TRIANGLES, vertices=3)
 
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-        width, height = self.fighter.size
-        # Snap to whole game pixels so the sprite stays crisp.
-        left, top = round(fighter_x) - width // 2, int(FLOOR_Y) - FEET_ROW
-        self._draw_image(self.fighter, (left, top, width, height), GAME_SIZE, facing < 0)
+        self._draw_rects(rects, GAME_SIZE)
 
-        self.ctx.enable(moderngl.PROGRAM_POINT_SIZE)
-        self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE
-        self.particle_buffer.orphan()
-        self.particle_buffer.write(self.particles.vertices)
-        self.particle_batch.render(moderngl.POINTS)
+        if effects:
+            self.ctx.enable(moderngl.PROGRAM_POINT_SIZE)
+            self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE
+            self.particle_buffer.orphan()
+            self.particle_buffer.write(self.particles.vertices)
+            self.particle_batch.render(moderngl.POINTS)
         self.ctx.disable(moderngl.BLEND)
 
     def _draw_glow(self) -> None:
@@ -121,14 +144,16 @@ class Renderer:
             self.blur.program["u_step"] = direction
             self.blur.render(moderngl.TRIANGLES, vertices=3)
 
-    def _draw_distortion(self) -> None:
+    def _draw_distortion(self, effects: bool) -> None:
         self.final.use()
         self.scene.color_attachments[0].use(0)
         self.glow_a.color_attachments[0].use(1)
         self.compose.program["u_waves"].write(self.waves.uniform())
+        # Plain boxes should not glow; the glow belongs to the effects.
+        self.compose.program["u_glow_strength"] = 0.9 if effects else 0.0
         self.compose.render(moderngl.TRIANGLES, vertices=3)
 
-    def _draw_to_window(self, pixels: tuple[int, int]) -> None:
+    def _draw_to_window(self, match, fighter, rules, paused, pixels) -> None:
         view = self.viewport = fit(*pixels)
         screen = self.ctx.screen
         screen.use()
@@ -138,14 +163,21 @@ class Renderer:
         self.final.color_attachments[0].use(0)
         self.enlarge.render(moderngl.TRIANGLES, vertices=3)
 
+        self.ctx.enable(moderngl.BLEND)
+        self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+        self._draw_rects(match_hud.bars(match, fighter, rules), GAME_SIZE)
+        size = (view.width, view.height)
+        for text, centre_x, top, height in match_hud.texts(match, rules, paused):
+            image = self.text.get(text, height * view.scale)
+            left = centre_x * view.scale - image.width // 2
+            self._draw_image(image, (left, top * view.scale, *image.size), size, False)
         if self.show_timing:
             extra = f"   STRESS {self.waves.active}/{MAX_WAVES} waves" if self.stress else ""
-            text = self.timing.prepare(view.scale, extra)
+            image = self.text.get(self.timing.label + extra, 11 * view.scale)
             margin = 5 * view.scale
-            self.ctx.enable(moderngl.BLEND)
-            self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-            self._draw_image(text, (margin, margin, *text.size), (view.width, view.height), False)
-            self.ctx.disable(moderngl.BLEND)
+            place = (margin, view.height - margin - image.height, *image.size)
+            self._draw_image(image, place, size, False)
+        self.ctx.disable(moderngl.BLEND)
 
     def _draw_image(self, texture, rect, target_size, flip: bool) -> None:
         texture.use(0)

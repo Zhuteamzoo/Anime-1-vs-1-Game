@@ -1,28 +1,38 @@
-"""Match state. One array slot per match, whole numbers only."""
-
-from dataclasses import dataclass
+"""Match state: two int64 arrays with one slot per match."""
 
 import numpy as np
 
-TICKS_PER_SECOND = 60
-UNITS_PER_PIXEL = 256
-
-# Milestone 0 test scene: one screen wide. The real 960-pixel stage arrives in milestone 1.
-SCENE_WIDTH = 480 * UNITS_PER_PIXEL
-FIGHTER_HALF_WIDTH = 14 * UNITS_PER_PIXEL
+from sim import columns as c
 
 
-@dataclass
-class MatchState:
-    """All positions are in units (256 to a pixel)."""
+def reset_round(match, fighter, rules):
+    """Put one match's fighters back at their starting places. Wins are kept."""
+    centre = rules[c.R_STAGE_WIDTH] // 2
+    half_gap = rules[c.R_START_GAP] // 2
+    for p in range(2):
+        f = fighter[p]
+        previous = f[c.PREV_INPUT]
+        f[:] = 0
+        side = -1 if p == 0 else 1
+        f[c.X] = centre + side * half_gap
+        f[c.SIDE] = side
+        f[c.FACING] = -side
+        f[c.HEALTH] = rules[c.R_HEALTH]
+        f[c.STATE] = c.IDLE
+        f[c.MOVE] = c.NO_MOVE
+        f[c.PREV_INPUT] = previous
+    match[c.TIMER] = rules[c.R_ROUND_TICKS]
+    match[c.PAUSE_LEFT] = 0
+    match[c.PHASE] = c.FIGHT
 
-    x: np.ndarray  # int32, centre of the fighter
-    facing: np.ndarray  # int8, 1 is right and -1 is left
-    tick: int = 0
 
-
-def new_state(matches: int = 1) -> MatchState:
-    return MatchState(
-        x=np.full(matches, SCENE_WIDTH // 2, dtype=np.int32),
-        facing=np.ones(matches, dtype=np.int8),
-    )
+def new_state(rules: np.ndarray, seeds) -> tuple[np.ndarray, np.ndarray]:
+    """Return (match, fighter) arrays for one match per seed."""
+    count = len(seeds)
+    match = np.zeros((count, c.MATCH_COLUMNS), dtype=np.int64)
+    fighter = np.zeros((count, 2, c.FIGHTER_COLUMNS), dtype=np.int64)
+    for i in range(count):
+        match[i, c.SEED] = seeds[i]
+        match[i, c.ROUND] = 1
+        reset_round(match[i], fighter[i], rules)
+    return match, fighter

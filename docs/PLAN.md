@@ -94,7 +94,7 @@ Each fighter is always in one state:
 
 ## Game specifications
 
-Version 1 has two original fighters, one flat stage and nine moves each. These are starting values for playtesting.
+The full roster is five original fighters. Version 1 has the first two, one flat stage and nine moves each. These are starting values for playtesting.
 
 | Setting | Starting value |
 | --- | --- |
@@ -112,16 +112,15 @@ Simple button controls beat long motion inputs here. New players learn them fast
 
 ### Fighters
 
-The names are placeholders.
+Names are confirmed; looks are placeholders. Big Orb Guy and Chop Lord come first because together they test the hardest systems: projectiles, pulls and domains.
 
-|  | Ember | Volt |
-| --- | --- | --- |
-| Power | Fire | Lightning |
-| Style | Close-range pressure | Speed and spacing |
-| Special 1 | Flame Rush: burning forward dash | Arc Bolt: ranged projectile |
-| Special 2 | Rising Flare: anti-air uppercut | Blink: short teleport behind or away |
-| Super (100 meter) | Inferno: screen-filling fire burst | Thunderfall: tracking lightning strikes |
-| Weakness | Struggles at long range | Lower damage per hit |
+| Order | Fighter | Style | Look | Weakness |
+| --- | --- | --- | --- | --- |
+| 1 | Big Orb Guy | Gravity mage who controls space | Teal coat, floating stone rings | Slow attacks up close |
+| 2 | Chop Lord | Ranged blade fighter who pressures from afar | Rust-red armor, curved twin blades | Few escapes when cornered |
+| 3 | Bald Guy | Slow heavy hitter with one huge punch | Stocky bearded dockworker, oversized work gloves | Easy to interrupt |
+| 4 | Sigma Mogger | Summoner who fights with helpers | Smug lantern bearer in a long gray cloak | Weak when helpers are gone |
+| 5 | Slashy Slashy Guy | Agile swordfighter who darts in and out | Yellow scarf, thin straight sword | Low health, 900 instead of 1,000 |
 
 ### Shared move timing
 
@@ -135,11 +134,40 @@ All timings are in ticks; 60 ticks is one second.
 | Launcher | 10 | 4 | 26 | 70 | Starts air combos |
 | Air attack | 8 | 6 | Until landing | 60 | Must be blocked standing |
 | Throw | 6 | 2 | 28 | 100 | Beats blocking |
-| Special 1 | 14 | 6 | 22 | 90 | Depends on fighter |
-| Special 2 | 6 | 8 | 32 | 100 | Depends on fighter |
-| Super | 10 | 20 | 40 | 300 | Round-changing finish |
 
-Volt’s Blink does no damage, so Special 2’s active and damage values apply to Ember only. Light, Heavy and Special moves can cancel into the next stronger move when they hit. Every cancel must be listed in the move data, never hidden in logic.
+Light, Heavy and Special moves can cancel into the next stronger move when they hit. Every cancel must be listed in the move data, never hidden in logic.
+
+### Powers
+
+Each fighter has two specials and one super. Every big power has a visible windup and a clear answer, because a power with no answer is frustrating and the AI will use nothing else.
+
+| Fighter | Power | Slot and meter cost | Startup | Effect | How to beat it |
+| --- | --- | --- | --- | --- | --- |
+| Big Orb Guy | Pull | Special 1, free | 16 | Drags the opponent 80 pixels closer, 40 damage | Block or jump |
+| Big Orb Guy | Collapse Beam | Special 2, 50 | 40 | Full-screen beam, 250 damage | Jump, or hit Big Orb Guy during the windup |
+| Big Orb Guy | Event Horizon (domain) | Super, 100 | 30 | For 3 seconds the opponent can move and block, but cannot attack or dash | Keep blocking and escape throws |
+| Chop Lord | Far Cut | Special 1, free | 16 | Flying slash, 90 damage | Block or jump |
+| Chop Lord | Cross Cut | Special 2, free | 8 | Close double slash, 100 damage | Block, then punish |
+| Chop Lord | Blade Garden (domain) | Super, 100 | 30 | For 3 seconds, slashes hit within 160 pixels, up to 225 damage | Leave the area, or block |
+| Bald Guy | Long Dash | Special 1, free | 10 | Crosses 320 pixels in 10 ticks, no damage | Attack where it ends |
+| Bald Guy | Quick Jabs | Special 2, free | 7 | Four fast hits, 100 damage in total | Block, then punish |
+| Bald Guy | Last Punch | Super, 50 | 90 | 500 damage, cannot be blocked | Any hit cancels it; moving away avoids it |
+| Sigma Mogger | Lantern Strike | Special 1, free | 12 | Mid-range swing, 80 damage | Block |
+| Sigma Mogger | Night Watch | Special 2, 50 | 24 | Two helpers for 4 seconds, 50 damage per hit | One hit defeats a helper; hitting Sigma Mogger removes both |
+| Sigma Mogger | Nightfall | Super, 100 | 20 | Grabs the opponent into a dark arena where helpers attack for 4 seconds | Jump the grab; hitting Sigma Mogger ends it early |
+| Slashy Slashy Guy | Thunder Step | Special 1, free | 14 | Dashing slash across 120 pixels, 90 damage | Block, then punish |
+| Slashy Slashy Guy | Rising Arc | Special 2, free | 6 | Upward slash against jumps, 90 damage | Bait it, then punish |
+| Slashy Slashy Guy | Sun Flurry | Super, 100 | 12 | Twelve fast slashes, 300 damage | Block |
+
+Last Punch takes exactly half of a full health bar, so two clean hits win a round.
+
+### Rules for the big powers
+
+- **Domains and Nightfall change the picture, not the stage.** The background is swapped while positions and walls stay the same. A second real arena would complicate every rule and the AI’s view.
+- **Only one domain at a time.** If both start on the same tick, they cancel out and both fighters lose the meter.
+- **Cap the helpers at two per fighter.** Each has a position, a timer and one attack. A real army would slow training and hide the fight; draw extra background figures for the look.
+- **Check the whole path of fast moves.** Long Dash covers 32 pixels per tick, so testing only its end position could skip past a fighter.
+- **Separate the fighter from its skin.** The simulation uses neutral numbers for fighters. Names, sprites, colors and sounds live in a separate skin folder, so they can change without touching rules or retraining the AI.
 
 ## Art and effects
 
@@ -160,7 +188,7 @@ Draw everything at 480 × 270 pixels, then enlarge it by whole numbers (4× fill
 2. **Prototype with** colored placeholder fighters until combat feels good.
 3. **Final fighters come from** a licensed sprite pack or a pixel artist. AI image tools can help with concept poses, but usually need cleanup to stay consistent between frames.
 
-Use original characters. Borrowing Nintendo or anime characters would block a public release.
+Use original names, looks and move names. Publishing with existing game or anime characters needs the rights holders’ permission.
 
 ### Drawing order
 
@@ -201,7 +229,7 @@ Train with PPO on game numbers, not screen images, and give the AI human-like re
 
 - Both fighters’ positions, speeds, facing, health and meter
 - Current state, current move and ticks into that move
-- Projectile positions and speeds
+- Projectile and helper positions and speeds, plus any active domain and its time left
 - Distance to each wall and round time left
 - Its own last four actions, so it can account for the delay
 
@@ -246,8 +274,8 @@ Work in this order, and move on only when the check passes.
 | --- | --- | --- |
 | 0. Prove the tools | Project setup, window, one sprite, 2,000 particles, glow and shockwave; then package it as a Mac app | The packaged app stays under 12 ms per frame on your Mac |
 | 1. Simulation core | Movement, jumping, hit detection, blocking, health, rounds, replay recording | Two boxes can finish a match, and 100 recorded replays reproduce exactly |
-| 2. Combat feel | All nine Ember moves, hitstop, cancels, input buffer, placeholder art and sound | Five players say hits feel good, and no combo removes more than half of health |
-| 3. Second fighter and bots | Volt, plus the four scripted bots | Both fighters win 40% to 60% of 1,000 bot-against-bot matches |
+| 2. Combat feel | All nine Big Orb Guy moves, hitstop, cancels, input buffer, placeholder art and sound | Five players say hits feel good, and no combo removes more than half of health |
+| 3. Second fighter and bots | Chop Lord, plus the four scripted bots | Both fighters win 40% to 60% of 1,000 bot-against-bot matches |
 | 4. First trained AI | Numba mode, training setup, NumPy policy runner | The AI beats every scripted bot in at least 90% of 200 matches |
 | **Move freeze** | Lock move timing, damage and hitboxes | You are happy with balance; later changes mean retraining |
 | 5. Self-play | Opponent pool, rating table, three difficulty levels | Playtesters rank easy, medium and hard in the right order |
@@ -258,6 +286,8 @@ Work in this order, and move on only when the check passes.
 Milestone 0 includes packaging on purpose. Graphics libraries that work in development can fail once packaged, and that is cheapest to find on day one.
 
 Final art can start alongside milestone 4, because the move list is nearly settled. Don’t commission it earlier.
+
+Add Bald Guy, Sigma Mogger and Slashy Slashy Guy after version 1, one at a time. Two fighters make 3 possible pairings to balance and train; five make 15. Each addition also means retraining the existing fighters against it.
 
 ## Main risks
 

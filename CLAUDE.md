@@ -1,0 +1,69 @@
+# 1v1 fighting game
+
+A 2D pixel-art fighter in Python for Apple silicon Macs. The full plan is in `docs/PLAN.md`.
+
+## How we work
+
+- Work on **one milestone at a time**. Do not start the next until its "done when" check passes and the user agrees.
+- Show a short plan and get approval before writing code for a milestone.
+- Do not quietly change the plan. Explain the trade-off, then record changed numbers or tools in `docs/DECISIONS.md` with the reason.
+- Never say a check passed unless it was run. Show measured numbers.
+- Commit after each passing check.
+- Use original art, names and characters only. Nothing from Nintendo or any anime.
+
+## Commands
+
+uv lives in `~/.local/bin`, which may not be on the PATH. Run everything from the project folder.
+
+| Job | Command |
+| --- | --- |
+| Set up | `uv sync --managed-python` |
+| Run | `uv run python -m game.main` |
+| Test | `uv run pytest` |
+| Check code | `uv run ruff check . && uv run ruff format --check .` |
+| Package | `uv run pyinstaller --noconfirm tools/game.spec` (writes `dist/Fighting Game Test.app`) |
+| Benchmark source | `uv run python -m game.main --benchmark 60 --report "$PWD/benchmarks/source.json"` |
+| Benchmark app | `open -W -n "dist/Fighting Game Test.app" --args --benchmark 60 --report "$PWD/benchmarks/app.json"` |
+
+Add `--fullscreen` to benchmark in full screen. Rebuild the app before benchmarking it.
+
+Keys: A/D or arrows move, Space shockwave, T stress mode, H frame time, F full screen, Esc quit.
+
+## Simulation rules
+
+- **Fixed tick:** logic runs at 60 ticks per second, separate from drawing.
+- **Whole numbers only:** positions and speeds are integers, 256 units to a pixel.
+- **Seeded randomness:** any random choice uses a seed stored with the match.
+- **One simulation:** state lives in arrays with a slot per match. The game runs one match, training runs many. Never write a second version.
+- **Two run modes:** from milestone 4, Numba compiles the same functions for training. A test must show identical results in both modes.
+- `sim` never imports graphics, sound, window, input or clock code. `tests/test_folder_rules.py` enforces this.
+
+## Folder rules
+
+| Folder | Holds | May import |
+| --- | --- | --- |
+| `sim` | Movement, hits, damage, fighter states | NumPy, and Numba when training |
+| `data` | Move tables, stats, hitboxes | Nothing |
+| `game` | Main loop, menus, input, match flow | `sim`, `render`, `audio`, `ai` |
+| `render` | Sprites, camera, particles, shaders | `sim` state, read only |
+| `audio` | Music and sound effects | `sim` events, read only |
+| `ai` | Bots, observations, NumPy policy runner | `sim` |
+| `training` | PPO, opponent pool, evaluation | `sim`, `ai` |
+| `tools` | Sprite tools, viewers, packaging | Anything |
+| `tests` | Rule checks and replays | Anything |
+
+Create a folder only when a milestone needs it.
+
+## Graphics rules
+
+- OpenGL 3.3 core, forward-compatible, shaders at `#version 330 core`. No compute shaders: macOS lacks them.
+- Draw at 480 × 270, then enlarge by the largest whole number that fits, using real pixels rather than Retina points.
+- Order: background, fighters, particles, glow, distortion, enlarge, text.
+- Logic plus drawing, including graphics card time, stays under 12 ms per frame.
+- Load files through `game/resources.py`, so they work from source and in the packaged app.
+
+## Tool versions
+
+Python 3.13 managed by uv 0.14.0, not Anaconda. Exact versions are pinned in `pyproject.toml` and `uv.lock`: pygame-ce 2.5.9 (never also install pygame), ModernGL 5.13.0 (stay below 6), NumPy 2.5.5, pytest 9.2.0, Ruff 0.17.8, PyInstaller 6.22.3.
+
+PyTorch, Numba, Stable-Baselines3 and the other training tools wait until milestone 4. PyTorch never goes in the shipped app.

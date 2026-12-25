@@ -1,0 +1,11 @@
+# Environments
+.venv/
+# Builds
+build/
+dist/
+# Measurements and caches
+benchmarks/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store

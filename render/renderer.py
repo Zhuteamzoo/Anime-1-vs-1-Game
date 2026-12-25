@@ -77,7 +77,7 @@ class Renderer:
     def record_time(self, ms: float) -> None:
         self.timing.record(ms)
 
-    def draw(self, match, fighter, previous, fraction, rules, moves, paused, seconds, pixels):
+    def draw(self, match, fighter, previous, fraction, rules, moves, paused, note, seconds, pixels):
         """match and fighter are one match's rows, read only. previous is the last tick's
         fighter rows; fraction blends between the two so movement looks even."""
         shown = fighter.copy()
@@ -103,7 +103,7 @@ class Renderer:
         )
         self._draw_glow()
         self._draw_distortion(effects)
-        self._draw_to_window(match, fighter, rules, paused, pixels)
+        self._draw_to_window(match, fighter, rules, paused, note, pixels)
 
     def _draw_rects(self, rects, target_size) -> None:
         program = self.rect.program
@@ -153,7 +153,7 @@ class Renderer:
         self.compose.program["u_glow_strength"] = 0.9 if effects else 0.0
         self.compose.render(moderngl.TRIANGLES, vertices=3)
 
-    def _draw_to_window(self, match, fighter, rules, paused, pixels) -> None:
+    def _draw_to_window(self, match, fighter, rules, paused, note, pixels) -> None:
         view = self.viewport = fit(*pixels)
         screen = self.ctx.screen
         screen.use()
@@ -167,7 +167,7 @@ class Renderer:
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         self._draw_rects(match_hud.bars(match, fighter, rules), GAME_SIZE)
         size = (view.width, view.height)
-        for text, centre_x, top, height in match_hud.texts(match, rules, paused):
+        for text, centre_x, top, height in match_hud.texts(match, rules, paused, note):
             image = self.text.get(text, height * view.scale)
             left = centre_x * view.scale - image.width // 2
             self._draw_image(image, (left, top * view.scale, *image.size), size, False)

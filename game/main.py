@@ -45,6 +45,7 @@ class Session:
         seed = time.time_ns() % 2**31
         self.match, self.fighter = new_state(self.rules, [seed])
         self.previous = self.fighter.copy()
+        self.replay_note = ""  # shown on the match-over screen
         self.recorder = replay.Recorder(self.config, seed)
 
     def tick(self, buttons: list[int]) -> None:
@@ -58,8 +59,18 @@ class Session:
             self.previous[:] = self.fighter  # do not glide back to the start places
         self.recorder.add(buttons, self.match, self.fighter)
         if self.match[0, c.PHASE] == c.OVER and self.save_replays:
-            path = replay_folder() / f"{time.strftime('%Y%m%d-%H%M%S')}.npz"
+            self.save()
+
+    def save(self) -> None:
+        """A failed save is shown on screen instead of ending the game."""
+        path = replay_folder() / f"{time.strftime('%Y%m%d-%H%M%S')}.npz"
+        try:
             replay.save(self.recorder.finish(self.match, self.fighter), path)
+        except OSError as error:
+            self.replay_note = f"Replay NOT saved: {error.strerror}"
+            print(f"replay not saved: {error}")
+        else:
+            self.replay_note = f"Replay saved: {path.name}"
             print(f"replay saved to {path}")
 
 
@@ -173,6 +184,7 @@ def main() -> int:
             session.rules,
             session.moves,
             paused,
+            session.replay_note,
             min(frame_ns / 1e9, 0.1),
             window.pixel_size(),
         )

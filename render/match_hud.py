@@ -26,7 +26,7 @@ def bars(match, fighter, rules):
     return result
 
 
-def texts(match, rules, paused: bool):
+def texts(match, rules, paused: bool, note: str = ""):
     """(text, centre x, top y, size) in game pixels."""
     seconds = -(-int(match[c.TIMER]) // c.TICKS_PER_SECOND)  # round up
     result = [(str(seconds), GAME_WIDTH // 2, 7, 22)]
@@ -38,6 +38,8 @@ def texts(match, rules, paused: bool):
         winner = int(match[c.WINNER])
         message = f"{NAMES[winner]} WINS THE MATCH" if winner != c.DRAW else "THE MATCH IS A DRAW"
         result.append(("Press R for a new match", GAME_WIDTH // 2, 92, 14))
+        if note:
+            result.append((note, GAME_WIDTH // 2, 130, 12))
     elif int(match[c.TIMER]) > int(rules[c.R_ROUND_TICKS]) - c.TICKS_PER_SECOND:
         message = f"ROUND {int(match[c.ROUND])}"
     if message:

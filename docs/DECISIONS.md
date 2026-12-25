@@ -83,3 +83,9 @@ Replays hold the rules version, a fingerprint of `data/combat.json`, the seed, e
 
 - The Milestone 1 packaged benchmarks, windowed and with the Mac in use, missed 12 ms: 3 of 1,199 frames in 20 seconds (worst 17.5 ms) and 6 of 3,594 frames in 60 seconds (worst 36.1 ms). Both runs recorded focus changes (1 and 7). In each worst frame the time went on input events; logic never took more than 0.9 ms. A hands-off rerun has not been done.
 - Resolved: the user played a full match and confirmed that it works (25 December 2026).
+
+### Replay saving in the packaged app (25 December 2026)
+
+- No replay was found after the first confirmed match, and the cause was not established. Saving could not be made to fail in the packaged app.
+- A replay written later by the unmodified app (10:02, 2,113 ticks) is in `~/Library/Application Support/FightingGame/replays` and replays exactly.
+- The match-over screen now says whether the replay was saved, and shows the error if it was not.

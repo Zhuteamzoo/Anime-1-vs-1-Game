@@ -2,6 +2,10 @@
 // Event Horizon, back to front: the stage darkens, paint splashes over it and tears open, a
 // tunnel of light streaks rushes past, and it ends at a black hole with a turning disk.
 // Everything is above the floor and dimmer close to the fighters.
+// The same hole, small and without the sky, also closes on whoever a Collapse Beam hits.
+uniform int u_small;     // 0 for the whole power, 1 for a small hole, 2 for only what is in front of it
+uniform float u_size;    // of the small hole, 0 to 1
+uniform vec2 u_hole;     // its middle, on screen
 uniform float u_floor;
 uniform float u_splash;  // 0 to 1, darkening and then paint
 uniform float u_open;    // 0 to 1, the tear, the tunnel and the arrival; 1 to 0 when closing
@@ -12,9 +16,9 @@ uniform vec2 u_origin;   // where the paint lands
 uniform vec4 u_fighters; // x and y of each, on screen
 out vec4 f_color;
 
-const vec2 HOLE = vec2(240.0, 104.0);  // the same as in render/pull.py
 const float TAU = 6.28318;
 const float LENS = 248.0;     // pixels
+const float SMALL = 27.0;     // how far off the small one is
 const float NEAR = 14.0;      // how close we end up. The hole's own radius is 1.
 const float BENDS = 13.0;     // light runs straight further out than this
 const float DISK_IN = 2.5, DISK_OUT = 7.2;
@@ -78,7 +82,7 @@ vec3 tunnel(vec2 p, float open) {
     float travel = 13.0 * open * (0.35 + 0.65 * open);
     for (int i = 0; i < 9; i++) {
         float tube = 34.0 + 30.0 * float(i) + 4.0 * float(i * i);
-        vec2 away = p - HOLE;
+        vec2 away = p - u_hole;
         float z = tube / max(length(away), 2.0);
         // The tunnel curves away in the distance.
         away -= vec2(13.0, -8.0) * sin(open * 5.0) * min(z, 2.5) * 0.6;
@@ -152,9 +156,11 @@ vec4 disk(vec3 hit, vec3 side, vec3 ahead, vec3 light) {
     return vec4(color * body * toward * (1.15 + 0.8 * hot), edge * (0.45 + 0.5 * threads));
 }
 
+float cover;  // how much of what is behind the last space() is hidden
+
 vec3 space(vec2 p, float distance_) {
     vec3 eye = vec3(0.0, 0.0, -distance_);
-    vec3 v = normalize(vec3(p.x - HOLE.x, HOLE.y - p.y, LENS));
+    vec3 v = normalize(vec3(p.x - u_hole.x, u_hole.y - p.y, LENS));
     // The disk leans to one side and we look down on it a little.
     vec3 normal = normalize(vec3(0.27, 0.94, -0.21));
     vec3 side = normalize(cross(normal, vec3(0.0, 0.0, 1.0)));
@@ -176,7 +182,9 @@ vec3 space(vec2 p, float distance_) {
             vec3 next = x + v * hop;
             float a = dot(x, normal), b = dot(next, normal);
             if (a * b < 0.0 && through > 0.02) {
-                vec4 matter = disk(mix(x, next, a / (a - b)), side, ahead, normalize(v));
+                vec3 hit = mix(x, next, a / (a - b));
+                vec4 matter = disk(hit, side, ahead, normalize(v));
+                if (u_small == 2 && hit.z > 0.0) matter = vec4(0.0);
                 color += through * matter.a * matter.rgb;
                 through *= 1.0 - matter.a;
             }
@@ -187,6 +195,9 @@ vec3 space(vec2 p, float distance_) {
     float pixel = distance_ / LENS;
     float rim = 1.0 - smoothstep(0.35, 1.25, abs(sqrt(h2) - 2.64) / pixel);
     float halo = 0.16 * exp(-max(sqrt(h2) - 2.64, 0.0) * 1.3) * step(2.60, sqrt(h2));
+    cover = u_small == 1 && (lost || rim > 0.5) ? 1.0 : 1.0 - through;
+    if (u_small == 2) return color;
+    if (u_small == 1) return color + through * rim * vec3(1.0, 0.96, 0.90) * mix(0.6, 1.0, u_white);
     if (!lost) color += through * (stars(normalize(v)) + halo * vec3(0.6, 0.7, 1.0));
     return color + through * rim * vec3(1.0, 0.96, 0.90) * mix(0.6, 1.0, u_white);
 }
@@ -208,13 +219,21 @@ float quiet_near_fighters(vec2 p) {
 
 void main() {
     vec2 p = floor(vec2(gl_FragCoord.x, 270.0 - gl_FragCoord.y)) + 0.5;
+    if (u_small > 0) {
+        float off = SMALL / max(u_size, 0.05);
+        if (length(p - u_hole) > 8.5 * LENS / off) discard;
+        vec3 color = space(p, off);
+        if (cover < 0.03) discard;
+        f_color = vec4(pixelate(color / cover, p), cover);
+        return;
+    }
     float dark = u_closing ? u_open : smoothstep(0.0, 0.22, u_splash);
     vec4 stage = vec4(0.0, 0.0, 0.02, 0.62 * dark);
     if (p.y > u_floor) {
         f_color = stage;
         return;
     }
-    vec2 away = p - HOLE;
+    vec2 away = p - u_hole;
     float r = length(away);
 
     if (u_closing) {
@@ -225,7 +244,7 @@ void main() {
             f_color = stage;
             return;
         }
-        vec3 color = space(HOLE + away / max(size, 0.12), NEAR);
+        vec3 color = space(u_hole + away / max(size, 0.12), NEAR);
         color += (1.0 - smoothstep(0.0, 3.0, edge - r)) * u_white * (1.0 - u_open);
         f_color = vec4(pixelate(color, p) * quiet_near_fighters(p), 1.0);
         return;

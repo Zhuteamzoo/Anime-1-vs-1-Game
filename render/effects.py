@@ -6,6 +6,8 @@ update() runs once a frame. render/powers.py does the drawing.
 
 import math
 
+from render.inflow import Inflow
+from render.orbs import centre_height
 from render.particles import FLOOR_Y
 from render.pull import HOLE, Pull
 from render.shockwaves import Shockwaves
@@ -20,7 +22,12 @@ CLOSE_SECONDS = 0.35
 ARRIVED = 0.85  # how open it is when the black hole starts to draw things in
 SHAKE_FADE = 9.0  # per second
 CALM_SHAKE = 0.25
-SHAKES = {c.HEAVY: 3.0, c.LAUNCHER: 4.0, c.THROW: 4.0, c.BEAM: 7.0}  # pixels
+SHAKES = {c.HEAVY: 3.0, c.LAUNCHER: 4.0, c.THROW: 4.0, c.BEAM: 9.0}  # pixels
+PALM = 32.0  # how far in front of him the beam gathers
+HUSH, NOVA = 0.70, 0.84  # when those parts of the beam's windup begin
+SWELL_SECONDS = 0.06  # for the beam to reach its full thickness
+COLLAPSE_SECONDS = 0.5  # the beam's light closing on whoever it hit
+FLASH_SECONDS = 0.09  # of the sky behind the fighters, as the beam fires
 WHITE, STRAW, AMBER = (1.0, 1.0, 1.0), (1.0, 0.94, 0.62), (1.0, 0.72, 0.25)
 PALE, SKY = (0.86, 0.95, 1.0), (0.45, 0.75, 1.0)
 GREEN, BLUE, RED = (0.30, 0.90, 0.50), (0.35, 0.60, 1.0), (1.0, 0.32, 0.32)
@@ -35,6 +42,7 @@ class Effects:
         self.sparks = Sparks()
         self.pull = Pull()
         self.waves = Shockwaves()
+        self.inflow = Inflow()
         self.camera = 0
         self.reset()
 
@@ -42,6 +50,16 @@ class Effects:
         """A new match."""
         self.sparks.clear()
         self.pull.clear()
+        self.inflow.clear()
+        self.gloom = 0.0  # how far the stage is darkened for a beam
+        self.part = ["", ""]  # of each fighter's beam, as of the last tick
+        self.part_done = [0.0, 0.0]
+        self.centre = [(0.0, 0.0), (0.0, 0.0)]  # where it gathers: stage x, and height
+        self.beam_age = [0.0, 0.0]  # seconds since each beam fired
+        self.spent = [False, False]  # over, although its fighter has not moved on
+        self.struck = [False, False]  # who the beam now firing has hit
+        self.collapse = [0.0, 0.0]  # seconds left of the beam closing on each fighter
+        self.fighting = True
         self.flash = [0, 0]  # ticks each fighter stays white
         self.heal = [0.0, 0.0]  # seconds of red warmth left after a Restore
         self.health = [0.0, 0.0]  # as shown on the bars
@@ -60,6 +78,9 @@ class Effects:
                 break
             self._happened(event)
         self._follow_domain(match, fighter, moves)
+        self.fighting = match[c.PHASE] == c.FIGHT
+        for p in range(2):
+            self._follow_beam(p, fighter, moves)
 
     def _happened(self, event) -> None:
         kind, player, move = (int(event[i]) for i in (c.E_KIND, c.E_PLAYER, c.E_MOVE))
@@ -67,6 +88,7 @@ class Effects:
         burst = self.sparks.burst
         if kind in (c.EV_HIT, c.EV_THROW):
             strong = move in STRONG
+            self.struck[1 - player] |= move == c.BEAM
             self.flash[1 - player] = FLASH_TICKS
             self.shake = max(self.shake, SHAKES.get(move, 0.0))
             burst(x, y, 34 if strong else 16, 300 if strong else 210, HIT_COLORS, 0.35, size=3)
@@ -88,7 +110,10 @@ class Effects:
             self.heal[player] = HEAL_SECONDS
             burst(x, y + 34, 18, 90, (RED, (1.0, 0.6, 0.55)), 0.5, angle=math.pi / 2, spread=2.0)
         elif kind == c.EV_BEAM_FIRE:
-            self.shake = max(self.shake, 4.0)
+            self.shake = max(self.shake, 8.0)
+            self.beam_age[player] = 0.0
+            self.struck[1 - player] = False
+            self.collapse[1 - player] = 0.0
         elif kind == c.EV_DOMAIN_CLASH:
             burst(x, y + 40, 60, 320, (*MAGIC, WHITE), 0.6)
 
@@ -115,8 +140,63 @@ class Effects:
             elif 0 < self.open < ARRIVED:  # rushing through the tunnel
                 self.shake = max(self.shake, 1.4)
 
+    def _follow_beam(self, p: int, fighter, moves) -> None:
+        f, before = fighter[p], self.part[p]
+        self.part[p], self.part_done[p] = beam_part(f, moves)
+        if self.part[p]:
+            self.centre[p] = beam_centre(f, moves)
+        if before == "fire" and self.part[p] != "fire":
+            self._beam_over(p)
+        if self.part[p] != "fire":  # a round can end with somebody still charging
+            self.spent[p] = bool(self.part[p]) and not self.fighting
+
+    def _beam_over(self, p: int) -> None:
+        if self.struck[1 - p] and not self.spent[p]:
+            self.struck[1 - p] = False
+            self.collapse[1 - p] = COLLAPSE_SECONDS
+
+    def _update_beams(self, fighter, seconds: float) -> None:
+        gloom, rates = 0.0, [0.0] * 4
+        for p in range(2):
+            part, done = self.part[p], self.part_done[p]
+            self.beam_age[p] += seconds
+            if part == "fire" and not self.spent[p]:
+                if not self.fighting and self.beam_age[p] > 0.45:
+                    # The rules stop with the round, but the beam must still end.
+                    self._beam_over(p)
+                    self.spent[p] = True
+                self._beam_sparks(p, fighter[p], seconds)
+            if part and not self.spent[p]:
+                gloom = max(gloom, {"spiral": 0.40 * done, "hush": 0.85}.get(part, 0.55))
+                rates[p] = 170.0 if part == "spiral" and done < 0.85 else 0.0
+            if self.collapse[p] > 0:
+                gloom = max(gloom, 0.45)
+                rates[2 + p] = 190.0 if self.collapse[p] > 0.4 * COLLAPSE_SECONDS else 0.0
+                self.collapse[p] = max(self.collapse[p] - seconds, 0.0)
+                if self.collapse[p] == 0:
+                    x, up = middle_of(fighter[p])
+                    self.shake = max(self.shake, 7.0)
+                    self.waves.trigger(x - self.camera, FLOOR_Y - up)
+                    self.sparks.burst(x, up, 70, 380, (*MAGIC, WHITE, WHITE), 0.5, size=3)
+        self.gloom += (gloom - self.gloom) * min(18.0 * seconds, 1.0)
+        self.inflow.update(seconds, rates, rush="hush" in self.part)
+
+    def _beam_sparks(self, p: int, f, seconds: float) -> None:
+        self.shake = max(self.shake, 3.5)
+        x, up = self.centre[p]
+        ahead = 0.0 if f[c.FACING] > 0 else math.pi
+        colors = (WHITE, WHITE, *MAGIC)
+        amount = max(round(420 * seconds), 1)
+        self.sparks.burst(x, up, amount, 420, colors, 0.35, angle=ahead, spread=1.5, size=3)
+
+    def goals(self, fighter) -> list[tuple[float, float]]:
+        """Where the streaks of light are heading, on screen."""
+        places = [*self.centre, *(middle_of(f) for f in fighter)]
+        return [(x - self.camera, FLOOR_Y - up) for x, up in places]
+
     def update(self, fighter, seconds: float) -> None:
         self.clock += seconds
+        self._update_beams(fighter, seconds)
         self.sparks.update(seconds)
         self.waves.update(seconds)
         self.shake *= max(1.0 - SHAKE_FADE * seconds, 0.0)
@@ -159,14 +239,29 @@ def beam_part(f, moves) -> tuple[str, float]:
         return "", 0.0
     move = moves[f[c.TYPE], c.BEAM]
     tick, startup, active = int(f[c.STATE_TICK]), int(move[c.M_STARTUP]), int(move[c.M_ACTIVE])
-    nova = startup * 7 // 10
+    hush, nova = round(startup * HUSH), round(startup * NOVA)
+    if tick < hush:
+        return "spiral", tick / hush
     if tick < nova:
-        return "spiral", tick / nova
+        return "hush", (tick - hush) / (nova - hush)
     if tick < startup:
         return "nova", (tick - nova) / (startup - nova)
     if tick < startup + active:
         return "fire", (tick - startup) / active
     return "", 0.0
+
+
+def beam_centre(f, moves) -> tuple[float, float]:
+    """Where the beam gathers: stage x, and pixels above the floor."""
+    move = moves[f[c.TYPE], c.BEAM]
+    ahead = PALM if f[c.FACING] > 0 else -PALM
+    up = (float(move[c.M_BOTTOM]) + float(move[c.M_TOP])) / 2 + float(f[c.Y])
+    return float(f[c.X]) / c.UNITS_PER_PIXEL + ahead, up / c.UNITS_PER_PIXEL
+
+
+def middle_of(f) -> tuple[float, float]:
+    """The middle of a fighter's body: stage x, and pixels above the floor."""
+    return float(f[c.X]) / c.UNITS_PER_PIXEL, float(f[c.Y]) / c.UNITS_PER_PIXEL + centre_height(f)
 
 
 def restore_part(f, moves) -> float:

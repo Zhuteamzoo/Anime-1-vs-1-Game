@@ -84,7 +84,7 @@ Timings are in ticks and distances in pixels. The plan already sets damage and t
 - **Poses:** draw simple pixel-art placeholders with a script. Every state and every move's startup, active and recovery needs a clearly different pose. Pictures never decide hitboxes.
 - **Hit effects:** hit sparks, block sparks, a 2-tick white flash and camera shake on heavy hits, drawn over everything else. Fighters get a thin outline during the beam and Event Horizon, orange for player 1 and blue for player 2.
 - **Restore:** a big red ball appears above his head, sinks slowly and merges into him on tick 45. His health bar then fills over 15 ticks.
-- **Collapse Beam:** large green, blue and red orbs spiral together (ticks 0 to 28) into a black-and-white supernova (28 to 40), which fires the beam (40 to 52).
+- **Collapse Beam:** green, blue and red orbs grow and spiral together while light streams into them. After a brief hush, a black-and-white supernova fires a beam with a white core, a black edge, colored strands, rings and sparks. If it hits, its light closes on the opponent as a small black hole, which does no extra damage.
 - **Event Horizon:** the stage darkens and a white paint splash fills the first 30 frozen ticks. Over the next 60 it tears open onto a tunnel of thin light streaks, which ends at a large black hole with a bright rim, a tilted turning disk of green, blue and red, and stars bent around it. It stays behind the fighters, slowly drawing in dust and bits of floor, and ends with a collapse and a shockwave. The stage and walls do not change.
 - **Interrupted powers** break apart at once.
 - **Screen:** power meters, a combo counter, and a clear sign for who controls the domain and how long is left.

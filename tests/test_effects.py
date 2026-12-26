@@ -6,7 +6,16 @@ import numpy as np
 import pytest
 from helpers import MOVES, RULES, Duel
 
-from render.effects import CLOSE_SECONDS, FLASH_TICKS, Effects, beam_part, restore_part
+from render.effects import (
+    CLOSE_SECONDS,
+    COLLAPSE_SECONDS,
+    FLASH_TICKS,
+    Effects,
+    beam_part,
+    restore_part,
+)
+from render.inflow import COUNT as STREAKS
+from render.inflow import TRAIL
 from render.pull import COUNT as PULLED
 from render.pull import HOLE
 from render.sparks import COUNT as SPARKS
@@ -125,7 +134,7 @@ def test_the_beam_goes_through_its_parts_and_fires_with_its_sound():
             if part == "fire":
                 assert d.count(c.EV_BEAM_FIRE) == 1
         d.tick()
-    assert parts == ["spiral", "nova", "fire"]
+    assert parts == ["spiral", "hush", "nova", "fire"]
     assert d.count(c.EV_BEAM_FIRE) == 1
 
 
@@ -265,4 +274,54 @@ def far_from_hole(position):
 
 
 def test_live_particles_leave_room_under_the_cap():
-    assert SPARKS + PULLED <= 1000  # the stress fountain fills what is left of 2,000
+    assert SPARKS + PULLED + STREAKS * TRAIL <= 1500  # the rest is the fountain's
+
+
+def fire_beam(d, guard=0):
+    d.frame(DOWN | c.IN_SPECIAL)
+    while beam_part(d.a, MOVES)[0] != "fire":
+        d.frame(0, guard)
+    while beam_part(d.a, MOVES)[0] == "fire" and not d.effects.spent[0]:
+        assert d.effects.collapse == [0, 0]
+        d.frame(0, guard)
+
+
+def test_the_air_is_empty_before_the_beam_bursts():
+    d = Watched(gap=200)
+    d.frame(DOWN | c.IN_SPECIAL)
+    most = 0
+    while beam_part(d.a, MOVES)[0] != "nova":
+        d.frame()
+        most = max(most, (d.effects.inflow.far > 0).sum())
+    assert most > 30
+    assert not (d.effects.inflow.far > 0).any()
+
+
+def test_a_beam_that_hits_closes_on_the_one_it_hit():
+    d = Watched(gap=150)
+    fire_beam(d)
+    assert d.effects.collapse[1] > 0 == d.effects.collapse[0]
+    waves, frames = d.effects.waves.active, 0
+    while d.effects.collapse[1] > 0:
+        assert d.effects.waves.active == waves
+        d.frame()
+        frames += 1
+    assert abs(frames - COLLAPSE_SECONDS / FRAME) <= 1
+    assert d.effects.waves.active == waves + 1
+
+
+def test_a_blocked_beam_does_not_collapse():
+    d = Watched(gap=150)
+    fire_beam(d, guard=c.IN_RIGHT)
+    assert d.count(c.EV_BLOCK) == 1
+    assert d.effects.collapse == [0, 0]
+
+
+def test_a_beam_that_wins_the_round_still_ends():
+    d = Watched(gap=150)
+    d.b[c.HEALTH] = 10
+    fire_beam(d)
+    assert d.count(c.EV_ROUND_END) == 1
+    d.frame(count=60)
+    assert d.effects.collapse == [0, 0]
+    assert d.effects.gloom < 0.05

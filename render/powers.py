@@ -4,14 +4,23 @@ import math
 
 import moderngl
 
-from render.effects import BLUE, GREEN, RED, beam_part, restore_part
+from render.effects import (
+    BLUE,
+    COLLAPSE_SECONDS,
+    GREEN,
+    RED,
+    SWELL_SECONDS,
+    beam_centre,
+    beam_part,
+    restore_part,
+)
 from render.particles import FLOOR_Y
+from render.pull import HOLE
 from sim import columns as c
 from sim.combat import hitbox
 
 CALM_WHITE = 0.42  # stands in for pure white with reduced flashes
 ORBS = (GREEN, BLUE, RED)
-PALM = 27.0  # how far in front of him the beam gathers
 
 
 class Powers:
@@ -39,6 +48,7 @@ class Powers:
         if effects.splash <= 0 and effects.open <= 0:
             return
         program = self.domain.program
+        program["u_small"], program["u_hole"] = 0, HOLE
         program["u_splash"], program["u_open"] = effects.splash, effects.open
         program["u_closing"] = not effects.domain_on
         program["u_time"] = seconds * (0.5 if calm else 1.0)
@@ -48,33 +58,79 @@ class Powers:
         program["u_fighters"] = (x_0, y_0 - 30, x_1, y_1 - 30)
         self.domain.render(moderngl.TRIANGLES, vertices=3)
 
-    def draw_beam(self, f, x: int, y: int, rules, moves, camera, seconds: float, calm) -> None:
+    def draw_beam(self, p, f, effects, rules, moves, seconds: float, calm) -> None:
         """Behind both fighters, so nobody disappears inside it."""
         part, done = beam_part(f, moves)
-        if not part:
+        if not part or effects.spent[p]:
             return
         white = CALM_WHITE + 0.2 if calm else 1.0
-        facing = 1 if f[c.FACING] > 0 else -1
-        middle = (moves[f[c.TYPE], c.BEAM, c.M_BOTTOM] + moves[f[c.TYPE], c.BEAM, c.M_TOP]) / 2
-        centre = x + facing * PALM, y - float(middle) / c.UNITS_PER_PIXEL
+        facing, camera = (1 if f[c.FACING] > 0 else -1), effects.camera
+        x, up = beam_centre(f, moves)
+        x, y = x - camera, FLOOR_Y - up
         if part == "spiral":
-            wide = 24.0 * (1.0 - done**2) + 3.0
-            for i, color in enumerate(ORBS):
-                turn = facing * (done * done * 15.0 + i * math.tau / 3)
-                at = centre[0] + wide * math.cos(turn), centre[1] + wide * 0.8 * math.sin(turn)
-                self.ball(*at, 3.0 + 6.0 * done, color, 1.0, seconds)
+            # Drawn oldest first, so each orb trails fading copies of itself.
+            for back in (4, 3, 2, 1, 0):
+                then = done - back * 0.035
+                if then >= 0:
+                    self._spiral(x, y, facing, then, 0.16 * (4 - back) if back else 1.0, seconds)
+        elif part == "hush":
+            # The three have become one point of light, and everything holds still.
+            self.ball(x, y, 19.0 * (1.0 - done) ** 2 + 2.0, (1.0, 1.0, 1.0), 1.0, 0.0)
+        else:
+            radius = 4.0 + 26.0 * done**0.5 if part == "nova" else 24.0 - 14.0 * done
+            if part == "fire":
+                left, right, bottom, top = (
+                    float(v) / c.UNITS_PER_PIXEL for v in hitbox(f, rules, moves)
+                )
+                far = right - camera if facing > 0 else left - camera
+                swell = min(max(effects.beam_age[p] / SWELL_SECONDS, done * 6.0) + 0.3, 1.0)
+                swell *= 1.0 - 0.45 * max(done - 0.6, 0.0) / 0.4
+                self._beam(x, far, y, (top - bottom) / 2, swell, seconds, white, True)
+            box = (round(x) - 56, round(y) - 56, 112, 112)
+            self._quad("nova", box, radius=radius, time=seconds * (0.4 if calm else 1), white=white)
+
+    def _spiral(self, x, y, facing, done, alpha, seconds) -> None:
+        """The three orbs, growing as they wind inward."""
+        wide = 36.0 * (1.0 - done**2.5)
+        for i, color in enumerate(ORBS):
+            turn = facing * (done * done * 16.0 + i * math.tau / 3)
+            at = x + wide * math.cos(turn), y + wide * 0.8 * math.sin(turn)
+            self.ball(*at, (3.0 + 13.0 * done) * (0.6 + 0.4 * alpha), color, alpha, seconds)
+
+    def _beam(self, start, end, y, half, swell, seconds, white, rings) -> None:
+        tall = 2 * (half + 20)
+        rect = (min(start, end), round(y - half - 20), abs(end - start), tall)
+        self._quad(
+            "beam",
+            rect,
+            half=half,
+            swell=swell,
+            time=seconds,
+            white=white,
+            rings=rings,
+            flip=end < start,
+        )
+
+    def draw_collapse(self, p, x, y, effects, seconds: float, calm, front: bool) -> None:
+        """The beam's light rushes into whoever it hit and closes there as a small black hole.
+        Drawn once behind both fighters, then again for the part of its disk in front."""
+        if effects.collapse[p] <= 0:
             return
-        radius = 5.0 + 15.0 * done if part == "nova" else 17.0 - 4.0 * done
-        if part == "fire":
-            left, right, bottom, top = (
-                float(v) / c.UNITS_PER_PIXEL for v in hitbox(f, rules, moves)
-            )
-            start, end = (centre[0], right - camera) if facing > 0 else (left - camera, centre[0])
-            half = (top - bottom) / 2
-            rect = (start, centre[1] - half - 3, end - start, 2 * half + 6)
-            self._quad("beam", rect, half=half, time=seconds, white=white, flip=facing < 0)
-        box = (round(centre[0]) - 32, round(centre[1]) - 32, 64, 64)
-        self._quad("nova", box, radius=radius, time=seconds * (0.4 if calm else 1), white=white)
+        done = 1.0 - effects.collapse[p] / COLLAPSE_SECONDS
+        white = CALM_WHITE + 0.2 if calm else 1.0
+        if not front and done < 0.35:
+            left = 1.0 - (done / 0.35) ** 2
+            # From his hands on one side, and from where it was heading on the other.
+            hands = effects.centre[1 - p][0] - effects.camera - x
+            for reach in (hands, math.copysign(300, -hands)):
+                self._beam(x + reach * left, x, y, 14.0, 0.75 * left, seconds, white, False)
+        size = min(done / 0.35, 1.0) ** 0.6 * (1.0 - max(done - 0.72, 0.0) / 0.28) ** 0.7
+        program = self.domain.program
+        program["u_small"], program["u_size"] = 2 if front else 1, size
+        program["u_hole"] = (x, y)
+        program["u_time"] = seconds * (2.0 if calm else 6.0)
+        program["u_white"] = white
+        self.domain.render(moderngl.TRIANGLES, vertices=3)
 
     def draw_restore(self, f, x: int, y: int, moves, seconds: float) -> None:
         """A red ball that forms overhead, sinks and melts into him as it lands."""

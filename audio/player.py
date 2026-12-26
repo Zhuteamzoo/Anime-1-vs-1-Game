@@ -15,7 +15,7 @@ NAMES = {
     (c.EV_HIT, c.LOW): "hit_light",
     (c.EV_HIT, c.HEAVY): "hit_heavy",
     (c.EV_HIT, c.LAUNCHER): "hit_heavy",
-    (c.EV_HIT, c.BEAM): "hit_heavy",
+    (c.EV_HIT, c.BEAM): "beam_hit",
     (c.EV_MOVE, c.RESTORE): "restore_charge",
     (c.EV_MOVE, c.BEAM): "beam_charge",
     (c.EV_MOVE, c.DOMAIN): "domain_open",

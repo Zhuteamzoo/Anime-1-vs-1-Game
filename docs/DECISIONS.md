@@ -303,3 +303,11 @@ The user found the powers too weak and asked for each to be redone. Drawing only
 | The shader follows each ray of light as it bends around the hole | The stars and the far side of the disk then curve correctly by themselves |
 | Dust and debris are 340 particles of their own; the stress fountain gives up that many | The user set a cap of 2,000 live particles in all |
 | The domain timer is higher up | It crossed the middle of the black hole |
+
+**Collapse Beam** (approved)
+
+| Decision | Reason |
+| --- | --- |
+| A beam that hits ends as a small black hole on the opponent, for half a second | The user asked for it. It is only a picture. A blocked or missed beam has none. |
+| The stage darkens for the beam, and the sky flashes as it fires | It stands out more, and both stay behind the fighters. Reduced flashes removes the sky flash. |
+| A beam that ends the round finishes by itself | The rules stop with the round, which left the beam on screen |

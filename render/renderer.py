@@ -5,9 +5,10 @@ import moderngl
 from render import match_hud
 from render.boxes import outline_rects
 from render.camera import camera_left
-from render.effects import HIT_COLORS, Effects, beam_part
+from render.effects import COLLAPSE_SECONDS, FLASH_SECONDS, HIT_COLORS, Effects, beam_part
 from render.fighters import Fighters
 from render.hud import FrameTimes, TextCache
+from render.inflow import TRAIL
 from render.particles import FLOOR_Y, Particles
 from render.powers import Powers, star_rects
 from render.shockwaves import DURATION, MAX_WAVES
@@ -139,6 +140,7 @@ class Renderer:
                 self.particles.update(seconds)
             if self.stress:
                 effects.domain_on, effects.splash, effects.open = True, 1.0, 1.0
+                effects.collapse = [left or COLLAPSE_SECONDS for left in effects.collapse]
             effects.update(fighter, seconds)
             self.fighters.update(fighter, rules, seconds, full=self.stress)
         self.message_left = max(self.message_left - seconds, 0.0)
@@ -152,11 +154,19 @@ class Renderer:
         self._draw_background(camera)
         self.powers.draw_domain(effects, [at[1:] for at in places], camera, self.seconds, calm)
         self._draw_specks(effects.pull.vertices())
+        self._draw_mood(calm)
         for p, f in casting:
-            self.powers.draw_beam(f, *places[p][1:], rules, moves, camera, self.seconds, calm)
+            self.powers.draw_beam(p, f, effects, rules, moves, self.seconds, calm)
+        goals = effects.goals(shown)
+        for p in range(2):
+            self.powers.draw_collapse(p, *goals[2 + p], effects, self.seconds, calm, False)
+        self._draw_specks(effects.inflow.vertices(goals))
         outlined = effects.open > 0 or effects.splash > 0
         outlined = outlined or any(beam_part(f, moves)[0] for _, f in casting)
+        outlined = outlined or max(effects.collapse) > 0
         self.fighters.draw(shown, places, self.seconds, moves, effects, outlined, calm)
+        for p in range(2):
+            self.powers.draw_collapse(p, *goals[2 + p], effects, self.seconds, calm, True)
         for p, f in casting:
             self.powers.draw_restore(f, *places[p][1:], moves, self.seconds)
         self._draw_rects(outline_rects(shown, rules, moves, camera, self.show_boxes), GAME_SIZE)
@@ -194,6 +204,20 @@ class Renderer:
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
+    def _draw_mood(self, calm: bool) -> None:
+        """The stage darkens for a beam, and its sky flashes as the beam fires."""
+        whole = (0, 0, *GAME_SIZE)
+        if self.effects.gloom > 0.01:
+            self._draw_rects([(whole, (0.0, 0.0, 0.02, self.effects.gloom))], GAME_SIZE)
+        age = min(
+            (a for a, part in zip(self.effects.beam_age, self.effects.part, strict=True) if part),
+            default=FLASH_SECONDS,
+        )
+        if age < FLASH_SECONDS and not calm and "fire" in self.effects.part:
+            sky = (0, 0, GAME_WIDTH, FLOOR_Y)
+            fade = 0.8 * (1.0 - age / FLASH_SECONDS)
+            self._draw_rects([(sky, (1.0, 1.0, 1.0, fade))], GAME_SIZE)
+
     def _draw_particles(self, camera: int) -> None:
         self._draw_specks(self.effects.sparks.vertices(camera))
         if self.stress or self.fountain > 0:
@@ -202,6 +226,7 @@ class Renderer:
             self.particle_buffer.write(self.particles.vertices)
             # Never more than 2,000 live particles of every kind together.
             others = int((self.effects.sparks.life > 0).sum() + self.effects.pull.alive.sum())
+            others += int((self.effects.inflow.far > 0).sum()) * TRAIL
             self.particle_batch.render(moderngl.POINTS, vertices=self.particles.count - others)
         self.ctx.disable(moderngl.BLEND)
 

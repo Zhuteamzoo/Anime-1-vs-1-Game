@@ -151,6 +151,10 @@ def sounds() -> dict[str, tuple[np.ndarray, float]]:
         ),
         0.45,
     )
+    # A brief hush as the orbs become one, just before it bursts.
+    beam, loudest = s["beam_charge"]
+    t = clock(0.66)
+    s["beam_charge"] = beam * np.where((t > 0.45) & (t < 0.56), 0.04, 1.0), loudest
     s["beam_fire"] = (
         mix(
             (fade(noise(0.9, 60, 5200), 0.002, 4.5), 1.0),
@@ -197,6 +201,18 @@ def sounds() -> dict[str, tuple[np.ndarray, float]]:
             ]
         ),
         0.5,
+    )
+    # The hit, then its light being sucked in, then the small black hole closing.
+    s["beam_hit"] = (
+        mix(
+            (fade(noise(0.25, 200, 3800), 0.001, 18), 1.0),
+            (fade(tone(0.4, 150, 40), 0.001, 8), 1.2),
+            (swell(noise(0.49, 200, 2600), 2.0), 0.6, 0.46),
+            (swell(tone(0.49, 520, 60), 1.4), 0.5, 0.46),
+            (fade(tone(0.7, 90, 30), 0.002, 6), 1.3, 0.96),
+            (fade(noise(0.5, 80, 2400), 0.002, 9), 0.7, 0.96),
+        ),
+        0.9,
     )
     return s
 

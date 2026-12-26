@@ -24,6 +24,7 @@ def verify(paths: list[Path]) -> dict:
         "with_domain": 0,
         "with_double_jump": 0,
         "with_restore": 0,
+        "with_air_dash": 0,
     }
     hit_names = {
         number: f"with_{name}_hit"
@@ -42,6 +43,8 @@ def verify(paths: list[Path]) -> dict:
                 seen.add("with_blocks")
             if fighter[0, :, c.AIR_JUMPS].any():
                 seen.add("with_double_jump")
+            if fighter[0, :, c.AIR_DASHES].any():
+                seen.add("with_air_dash")
             for f in fighter[0]:
                 if f[c.MOVE] == c.RESTORE and f[c.STATE_TICK] == restore_startup:
                     seen.add("with_restore")

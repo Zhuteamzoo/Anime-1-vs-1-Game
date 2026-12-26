@@ -231,3 +231,17 @@ Restore: 50 meter, spent as the windup starts. 45-tick windup standing still, th
 - **Ceiling: 359.** The limit is 500.
 - **No endless combo.**
 - 96 starting places. As before, the air part is sampled, so a real combo could beat 314, but not 359.
+
+### Air dash (25 December 2026)
+
+Asked for by the user: Dash also works while jumping or double jumping. `RULES_VERSION` is now 7 and the 100 test matches were recorded again.
+
+**The combo search is unchecked with the air dash.** The full search was stopped unfinished at its 5-minute limit, so there is no strongest combo or ceiling for this version. The search's own tests became too slow with every mix of air moves, so they now try the double jump and the air dash separately. They pass that way (6 tests, 51 seconds), but the two together are unchecked. They are marked `slow` and left out of the normal test run. The last version that passed is `f2bc655`, before the air dash.
+
+| Decision | Reason |
+| --- | --- |
+| Once until landing, separate from the double jump | Unlimited dashes would let a fighter stay in the air |
+| Level, at the ground dash's speed and length, then a fall that keeps its direction | The same feel as on the ground |
+| No attack, jump or block during it. One air attack can follow. | The ground dash works the same way |
+| With no direction held it goes toward the opponent | The ground dash does too |
+| The player trapped in Event Horizon cannot do it | They cannot dash on the ground either |

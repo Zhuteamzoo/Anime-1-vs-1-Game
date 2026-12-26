@@ -105,6 +105,7 @@ The full roster is five original fighters. Version 1 has the first two, one flat
 | Input buffer | 6 ticks (100 ms), so slightly early presses still count |
 | Dash | 4 pixels a tick for 14 ticks. The next can start as soon as it ends |
 | Jump | Upward speed 7, plus one extra jump in the air at speed 6 |
+| Air dash | Once until landing, level, same speed and length as on the ground |
 | Hitstop | 6 ticks on light hits, 10 on heavy, 16 on supers |
 | Combo damage | Each extra hit does 10% less, down to a 30% floor |
 | Controls | Direction plus Light, Heavy, Special, Super, Throw and Dash |

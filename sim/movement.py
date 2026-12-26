@@ -43,6 +43,11 @@ def advance_timers(f, rules, moves):
         if tick >= rules[c.R_DOWN_TICKS]:
             f[c.STATE] = c.GETTING_UP
             f[c.STATE_TICK] = 0
+    elif state == c.DASH and f[c.Y] > 0:
+        if tick >= rules[c.R_DASH_TICKS]:  # fall from here, still moving the same way
+            f[c.STATE] = c.JUMP
+            f[c.STATE_TICK] = 0
+            f[c.VX] = rules[c.R_JUMP_SIDEWAYS] * (1 if f[c.VX] > 0 else -1)
     elif (
         (state == c.DASH and tick >= rules[c.R_DASH_TICKS])
         or (state == c.GETTING_UP and tick >= rules[c.R_GET_UP_TICKS])
@@ -58,7 +63,7 @@ def held_direction(buttons):
 
 def move_by_speed(p, f, rules, events):
     f[c.X] += f[c.VX]
-    if f[c.Y] > 0 or f[c.VY] > 0:
+    if f[c.STATE] != c.DASH and (f[c.Y] > 0 or f[c.VY] > 0):  # a dash in the air stays level
         f[c.Y] += f[c.VY]
         f[c.VY] -= rules[c.R_GRAVITY]
         if f[c.Y] <= 0:
@@ -70,6 +75,7 @@ def move_by_speed(p, f, rules, events):
 
 def touch_floor(p, f, events):
     f[c.AIR_JUMPS] = 0
+    f[c.AIR_DASHES] = 0
     if f[c.STATE] == c.LAUNCHED:
         f[c.STATE] = c.DOWN
         f[c.CROUCHING] = 1  # lying down is as low as crouching

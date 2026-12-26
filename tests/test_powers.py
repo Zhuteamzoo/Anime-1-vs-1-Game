@@ -292,6 +292,15 @@ def test_the_trapped_player_can_double_jump_but_not_dash():
     assert duel.count(c.EV_JUMP) == 2 and duel.count(c.EV_DASH) == 0
 
 
+def test_the_owner_can_air_dash_but_the_trapped_player_cannot():
+    duel = start_domain(gap=300)
+    duel.tick(count=12)
+    duel.tick(UP, UP)
+    duel.tick(count=10)
+    duel.tick(c.IN_DASH, c.IN_DASH)
+    assert (duel.a[c.STATE], duel.b[c.STATE]) == (c.DASH, c.JUMP)
+
+
 def test_a_dash_remembered_from_before_the_domain_does_not_start_inside_it():
     duel = ready(gap=300)
     duel.tick(DOMAIN)

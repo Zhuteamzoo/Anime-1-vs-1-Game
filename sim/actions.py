@@ -112,7 +112,9 @@ def start_dash(p, f, rules, events):
     f[c.STATE] = c.DASH
     f[c.STATE_TICK] = 0
     f[c.CROUCHING] = 0
+    f[c.FACING] = -f[c.SIDE]  # it may have changed in the air
     f[c.VX] = (direction if direction != 0 else f[c.FACING]) * rules[c.R_DASH_SPEED]
+    f[c.VY] = 0
     clear_buffer(f)
     add_fighter_event(events, c.EV_DASH, p, f)
 
@@ -181,6 +183,13 @@ def choose_action(p, f, buttons, allowed, rules, moves, events):
         pressed = f[c.BUFFER_BUTTON] == c.IN_LIGHT or f[c.BUFFER_BUTTON] == c.IN_HEAVY
         if pressed and can_start(f, c.AIR, allowed, moves):
             start_attack(p, f, c.AIR, moves, events)
+        elif (
+            f[c.BUFFER_BUTTON] == c.IN_DASH
+            and (allowed >> DASH_BIT) & 1
+            and f[c.AIR_DASHES] < rules[c.R_AIR_DASHES]
+        ):
+            start_dash(p, f, rules, events)
+            f[c.AIR_DASHES] += 1
         else:
             try_air_jump(p, f, buttons, rules, events)
     elif state == c.ATTACK and f[c.CONTACT] == c.TOUCHED_HIT:

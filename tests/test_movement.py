@@ -253,3 +253,92 @@ def test_double_jump_onto_a_cornered_opponent_lands_beside_them():
             assert 14 * UNIT <= f[c.X] <= (960 - 14) * UNIT
     assert duel.a[c.Y] == 0
     assert abs(duel.a[c.X] - duel.b[c.X]) >= 28 * UNIT
+
+
+# Dashing in the air
+
+
+@pytest.mark.parametrize("double", [False, True])
+@pytest.mark.parametrize(("held", "way"), [(0, 1), (RIGHT, 1), (LEFT, -1)])
+def test_air_dash_is_level_for_14_ticks_then_falls(double, held, way):
+    duel = airborne()
+    if double:
+        duel.tick(UP)
+        duel.tick(count=4)
+    x, y = duel.a[c.X], duel.a[c.Y]
+    duel.tick(DASH | held)
+    for _ in range(13):
+        duel.tick()
+        assert (duel.a[c.STATE], duel.a[c.Y]) == (c.DASH, y)
+    assert duel.a[c.X] - x == way * 56 * UNIT
+    duel.tick(count=2)
+    assert duel.a[c.STATE] == c.JUMP and duel.a[c.Y] < y
+    assert duel.a[c.VX] == way * 2 * UNIT
+    duel.until(c.EV_LAND)
+    assert duel.a[c.STATE] == c.IDLE
+
+
+def test_one_air_dash_until_landing_even_after_a_double_jump():
+    duel = airborne()
+    duel.tick(DASH)
+    duel.tick(count=14)
+    duel.tick(UP)  # the double jump is still there
+    assert duel.count(c.EV_JUMP) == 2
+    duel.tick(DASH)
+    duel.tick(count=10)  # long enough for the press to be forgotten
+    assert duel.count(c.EV_DASH) == 1
+    duel.until(c.EV_LAND)
+    duel.tick(UP)
+    duel.tick()
+    duel.tick(DASH)
+    assert duel.count(c.EV_DASH) == 2
+
+
+def test_air_dash_cannot_be_interrupted_but_an_air_attack_can_follow():
+    duel = airborne()
+    duel.tick(DASH)
+    for tick in range(13):
+        duel.tick((UP | c.IN_LIGHT) if tick % 2 else 0)
+        assert duel.a[c.STATE] == c.DASH
+    duel.tick()
+    assert (duel.a[c.STATE], duel.a[c.MOVE]) == (c.ATTACK, c.AIR)
+
+
+def test_no_dash_during_an_air_attack():
+    duel = airborne()
+    duel.tick(c.IN_LIGHT)
+    duel.tick(DASH)
+    duel.tick(count=5)
+    assert duel.count(c.EV_DASH) == 0
+
+
+def test_a_hit_during_an_air_dash_launches():
+    duel = airborne()
+    duel.tick(DASH)
+    duel.b[c.X], duel.b[c.Y] = duel.a[c.X] + 40 * UNIT, duel.a[c.Y]
+    duel.b[c.STATE], duel.b[c.MOVE], duel.b[c.STATE_TICK] = c.ATTACK, c.AIR, 8
+    duel.until(c.EV_HIT)
+    assert duel.a[c.STATE] == c.LAUNCHED
+    duel.until(c.EV_KNOCKDOWN)
+    assert duel.a[c.AIR_DASHES] == 0
+
+
+def test_forward_is_toward_the_opponent_after_jumping_over_them():
+    duel = airborne(ticks=20)
+    duel.b[c.X] = duel.a[c.X] - 60 * UNIT
+    duel.tick()
+    duel.tick(DASH)
+    assert duel.a[c.VX] < 0
+
+
+@pytest.mark.parametrize("wall", [14, 960 - 14])
+def test_air_dash_stops_at_the_walls(wall):
+    toward = LEFT if wall == 14 else RIGHT
+    duel = Duel()
+    duel.a[c.X], duel.b[c.X] = wall * UNIT, 480 * UNIT
+    duel.tick(UP)
+    duel.tick(count=10)
+    duel.tick(toward | DASH)
+    for _ in range(60):
+        duel.tick()
+        assert duel.a[c.X] == wall * UNIT

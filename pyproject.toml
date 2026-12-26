@@ -23,6 +23,8 @@ required-version = "==0.14.0"
 environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
 
 [tool.pytest.ini_options]
+addopts = "-m 'not slow'"
+markers = ["slow: the combo search's own tests, run with -m slow"]
 testpaths = ["tests"]
 pythonpath = ["."]
 

@@ -7,6 +7,8 @@ from helpers import CONFIG
 
 from tools.search_combos import Endless, Search, Start
 
+pytestmark = pytest.mark.slow  # left out of the normal test run
+
 
 def altered(**changes):
     """The shipped data with some of one move's values replaced."""
@@ -16,12 +18,17 @@ def altered(**changes):
     return config
 
 
-def small():
-    """Few enough routes to search completely in a moment."""
+# Both at once has too many routes for a quick test, so each is checked on its own.
+IN_THE_AIR = pytest.mark.parametrize("extra", ["air_jumps", "air_dashes"])
+
+
+def small(extra="air_jumps"):
+    """Few enough routes to search completely in a moment, with one extra air move."""
     config = altered(
         light={"cancels": ["heavy"]}, low={"cancels": []}, heavy={"cancels": ["launcher"]}
     )
     config["fighters"][0]["moves"]["air"]["hit_stun"] = 6
+    config["movement"] |= {"air_jumps": 0, "air_dashes": 0} | {extra: 1}
     return config
 
 
@@ -42,8 +49,9 @@ def test_it_plays_a_launch_on():
     assert launch[0] < in_air.damage <= search.ceiling
 
 
-def test_leaving_out_hopeless_routes_changes_nothing(monkeypatch):
-    quick, full = Search(small()), Search(small())
+@IN_THE_AIR
+def test_leaving_out_hopeless_routes_changes_nothing(monkeypatch, extra):
+    quick, full = Search(small(extra)), Search(small(extra))
     monkeypatch.setattr(full, "too_late", lambda fighter: False)
     monkeypatch.setattr(full, "useful", lambda fighter, options: options)
     group = [Start("open", 400, 40), Start("at the wall", 906, 40)]
@@ -54,9 +62,10 @@ def test_leaving_out_hopeless_routes_changes_nothing(monkeypatch):
     assert quick.ceiling == full.ceiling
 
 
-def test_ignoring_far_walls_changes_nothing(monkeypatch):
+@IN_THE_AIR
+def test_ignoring_far_walls_changes_nothing(monkeypatch, extra):
     for x in (14, 400, 906):  # attacker at the wall, open, opponent at the wall
-        quick, full = Search(small()), Search(small())
+        quick, full = Search(small(extra)), Search(small(extra))
         far = 10_000 * 256
         monkeypatch.setattr(full, "walls_that_matter", lambda a, b, far=far: (far, far))
         for search in (quick, full):

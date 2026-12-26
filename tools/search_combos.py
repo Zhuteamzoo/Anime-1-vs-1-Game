@@ -55,6 +55,7 @@ JUMPS = {"jump": UP, "jump forward": UP | RIGHT, "jump back": UP | LEFT}
 MOVEMENT = {"walk": RIGHT, "walk back": LEFT, "dash": RIGHT | c.IN_DASH}
 AIR = {"Air attack": c.IN_LIGHT}
 AIR_JUMPS = {f"double {name}": buttons for name, buttons in JUMPS.items()}
+AIR_DASHES = {"air dash": RIGHT | c.IN_DASH, "air dash back": LEFT | c.IN_DASH}
 WAIT = {"": 0}
 # A throw misses anyone who is stunned or airborne, so it can only open a combo.
 STARTED = WAIT | MOVEMENT | JUMPS | {k: v for k, v in ATTACKS.items() if k != "Throw"}
@@ -63,8 +64,8 @@ JUGGLE_TICKS = {"walk": 4, "": 2}
 AIR_LAUNCHES = 200
 AIR_POSITIONS = 2_000
 # How far from a wall it stops mattering while player 1 is in the air or no hit has landed yet.
-WALL_BEHIND_ATTACKER = 100 * UNIT
-WALL_BEHIND_OPPONENT = 200 * UNIT
+WALL_BEHIND_ATTACKER = 120 * UNIT
+WALL_BEHIND_OPPONENT = 240 * UNIT
 PROGRESS_SECONDS = 20
 
 
@@ -170,11 +171,14 @@ class Search:
                 return JUMPS | ATTACKS
             return JUGGLE if b[c.STATE] == c.LAUNCHED else STARTED
         if a[c.STATE] == c.JUMP:
-            if a[c.AIR_JUMPS] >= self.rules[c.R_AIR_JUMPS] or a[c.PREV_INPUT] & UP:
-                return WAIT | AIR
+            result = WAIT | AIR
+            if a[c.AIR_JUMPS] < self.rules[c.R_AIR_JUMPS] and not a[c.PREV_INPUT] & UP:
+                result |= AIR_JUMPS
+            if a[c.AIR_DASHES] < self.rules[c.R_AIR_DASHES]:
+                result |= AIR_DASHES
             if b[c.STATE] == c.LAUNCHED:
-                return WAIT | AIR | {k: v for k, v in AIR_JUMPS.items() if "back" not in k}
-            return WAIT | AIR | AIR_JUMPS
+                return {k: v for k, v in result.items() if "back" not in k}
+            return result
         if a[c.STATE] == c.ATTACK and a[c.CONTACT] == c.TOUCHED_HIT:
             allowed = int(self.moves[a[c.TYPE], a[c.MOVE], c.M_CANCELS])
             result = dict(WAIT)
@@ -224,7 +228,8 @@ class Search:
             a[c.Y],
             a[c.VY],
             a[c.CROUCHING],
-            (a[c.AIR_JUMPS], a[c.PREV_INPUT] & UP) if state == c.JUMP else 0,
+            (a[c.AIR_JUMPS], a[c.AIR_DASHES]) if state in (c.JUMP, c.DASH) else 0,
+            a[c.PREV_INPUT] & UP if state == c.JUMP else 0,
             a[c.BUFFER_BUTTON],
             *push(a),
             abs(b[c.X] - a[c.X]),
@@ -252,7 +257,7 @@ class Search:
         if b[c.STATE] != c.HIT_STUN:
             return WALL_BEHIND_ATTACKER, WALL_BEHIND_OPPONENT
         # Until the next hit they can go back no longer than the stun lasts.
-        drift = int(self.rules[c.R_JUMP_SIDEWAYS]) * (b[c.STUN] + 1)
+        drift = int(self.rules[c.R_DASH_SPEED]) * (b[c.STUN] + 1)
         if a[c.Y] > 0 or a[c.STATE] == c.JUMP:
             if a[c.STATE] == c.ATTACK and a[c.VX] * a[c.SIDE] <= 0:
                 drift = 0  # an air attack keeps its direction, and this one is not going back

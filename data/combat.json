@@ -17,6 +17,7 @@
     "jump_sideways": 2,
     "air_jumps": 1,
     "air_jump_speed": 6,
+    "air_dashes": 1,
     "landing_ticks": 4
   },
   "body": { "width": 28, "stand_height": 56, "crouch_height": 38 },

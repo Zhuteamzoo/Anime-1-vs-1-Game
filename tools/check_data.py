@@ -44,6 +44,7 @@ class Movement(Strict):
     jump_sideways: Length
     air_jumps: Whole
     air_jump_speed: Length
+    air_dashes: Whole
     landing_ticks: Count
 
 

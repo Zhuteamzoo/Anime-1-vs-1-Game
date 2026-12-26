@@ -60,6 +60,7 @@ Timings are in ticks and distances in pixels. The plan already sets damage and t
 - **Knockdown:** 30 ticks down and 12 getting up. They cannot be hit during either.
 - **Double jump:** one extra jump in the air, on a new press. It sets upward speed to 6 and goes toward the held direction, or straight up. It comes back on landing. It cannot be used while stunned, knocked down or during an air attack.
 - **Dash:** a new dash can start as soon as the last one ends. A dash cannot be interrupted by your own attack or block.
+- **Air dash:** Dash also works while jumping or double jumping, once until landing. It stays level at the ground dash's speed and length, then falls. The trapped player in Event Horizon cannot do it.
 - **Air attack:** must be blocked standing. It ends on landing, followed by 4 ticks of landing recovery.
 - **Throw:** misses anyone who is airborne, stunned or knocked down. If both throws connect on the same tick, the fighters push apart with no damage.
 - **Power meter:** starts at 0 and carries over between rounds. Gain 1 per 4 damage dealt and 1 per 5 damage taken. Moves that cost meter give their user none. Store it finely enough that small hits are not rounded away. It is spent when the windup starts, so an interrupted power is lost.

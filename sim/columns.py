@@ -3,7 +3,7 @@
 Change RULES_VERSION whenever a change in sim/ could alter how a fight plays out.
 """
 
-RULES_VERSION = 6
+RULES_VERSION = 7
 TICKS_PER_SECOND = 60
 UNITS_PER_PIXEL = 256
 METER_UNITS = 40  # per point of meter, so 1 per 4 damage and 1 per 5 are both whole
@@ -51,12 +51,13 @@ MATCH_COLUMNS = 13
     AIR_HITS,  # the ones taken in the air
     USED_ONCE,  # bits: once-per-round moves already started this round
     AIR_JUMPS,  # extra jumps used since last on the floor
+    AIR_DASHES,  # dashes used since last on the floor
     BUFFER_BUTTON,  # latest attack or dash press not yet used, or 0
     BUFFER_HELD,  # directions held when it was pressed
     BUFFER_LEFT,  # ticks before it is forgotten
     PREV_INPUT,
-) = range(27)
-FIGHTER_COLUMNS = 27
+) = range(28)
+FIGHTER_COLUMNS = 28
 
 # events[matches, EVENT_SLOTS, EVENT_COLUMNS]: what happened this tick, first slots first
 (E_KIND, E_PLAYER, E_MOVE, E_VALUE, E_X, E_Y) = range(6)
@@ -137,6 +138,7 @@ INPUT_MASK = 1023
     R_JUMP_SIDEWAYS,
     R_AIR_JUMPS,
     R_AIR_JUMP_SPEED,
+    R_AIR_DASHES,
     R_LANDING_TICKS,
     R_BODY_WIDTH,
     R_STAND_HEIGHT,
@@ -155,8 +157,8 @@ INPUT_MASK = 1023
     R_METER_DEALT,  # METER_UNITS gained per damage
     R_METER_TAKEN,
     R_DOMAIN_TICKS,
-) = range(35)
-RULE_COLUMNS = 35
+) = range(36)
+RULE_COLUMNS = 36
 
 # moves[fighter types, MOVE_COUNT, MOVE_COLUMNS]
 (

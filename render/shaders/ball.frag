@@ -1,5 +1,5 @@
 #version 330 core
-// A round ball of magic with a soft halo, a swirl inside and a bright spot.
+// A round ball of magic with a soft halo, currents inside and a hot heart.
 uniform vec4 u_rect;
 uniform float u_radius;
 uniform vec3 u_color;
@@ -16,11 +16,14 @@ void main() {
         f_color = vec4(u_color, ceil(halo * 3.0) / 3.0 * 0.35 * u_alpha);
         return;
     }
-    float light = (at.x * 0.5 - at.y * 0.8) / u_radius;
-    float swirl = sin(atan(at.y, at.x) * 2.0 + out_ * 5.0 - u_time * 9.0);
-    vec3 color = u_color * (0.62 + 0.18 * step(0.3, swirl));
-    if (light > 0.05) color = mix(u_color, vec3(1.0), 0.12 + 0.18 * step(0.3, swirl));
-    if (length(at - vec2(0.35, -0.4) * u_radius) < u_radius * 0.28) color = vec3(1.0, 0.97, 0.94);
-    if (out_ > 0.86) color *= 0.55;
+    // A hot heart, up and to one side, cooling in bands toward a dark rim, with two bright
+    // currents winding through it.
+    float heat = 1.0 - length(at - vec2(0.22, -0.26) * u_radius) / (u_radius * 1.25);
+    float current = sin(atan(at.y, at.x) * 2.0 + out_ * 6.5 - u_time * 9.0);
+    heat += 0.16 * smoothstep(0.35, 0.8, current) * smoothstep(0.1, 0.5, out_);
+    heat = floor(clamp(heat, 0.0, 1.0) * 7.0 + 0.5) / 7.0;
+    vec3 color = u_color * (0.42 + 0.95 * heat);
+    color = mix(color, vec3(1.0, 0.97, 0.94), smoothstep(0.62, 1.0, heat));
+    if (out_ > 0.90) color = mix(u_color, vec3(1.0), 0.25);  // a thin lit edge
     f_color = vec4(color, u_alpha);
 }

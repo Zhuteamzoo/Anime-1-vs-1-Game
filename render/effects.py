@@ -6,7 +6,7 @@ update() runs once a frame. render/powers.py does the drawing.
 
 import math
 
-from render.inflow import Inflow
+from render.inflow import BALLS, GOALS, Inflow
 from render.orbs import centre_height
 from render.particles import FLOOR_Y
 from render.pull import HOLE, Pull
@@ -16,6 +16,8 @@ from sim import columns as c
 
 FLASH_TICKS = 2
 HEAL_SECONDS = 0.35
+PULSE_SECONDS = 0.45  # the ring as the red ball merges
+MOTES_SECONDS = 0.7  # how long motes keep rising after it
 HEALTH_PER_SECOND = 480.0  # so 120 health fills in the 15 ticks of recovery
 SPLASH_TICKS = 30  # of the frozen opening; the tunnel opens over the rest
 CLOSE_SECONDS = 0.35
@@ -33,6 +35,7 @@ PALE, SKY = (0.86, 0.95, 1.0), (0.45, 0.75, 1.0)
 GREEN, BLUE, RED = (0.30, 0.90, 0.50), (0.35, 0.60, 1.0), (1.0, 0.32, 0.32)
 HIT_COLORS, BLOCK_COLORS = (WHITE, WHITE, STRAW, AMBER), (PALE, SKY)
 MAGIC = (GREEN, BLUE, RED)
+WARM = (RED, (1.0, 0.6, 0.55), (1.0, 0.18, 0.24))
 STRONG = (c.HEAVY, c.LAUNCHER, c.THROW, c.BEAM)
 DUST = ((0.62, 0.58, 0.74), (0.45, 0.42, 0.58))
 
@@ -62,6 +65,9 @@ class Effects:
         self.fighting = True
         self.flash = [0, 0]  # ticks each fighter stays white
         self.heal = [0.0, 0.0]  # seconds of red warmth left after a Restore
+        self.since_heal = [9.0, 9.0]  # seconds
+        self.ball = [0.0, 0.0]  # how far through a Restore each is, as of the last tick
+        self.ball_up = [0.0, 0.0]  # where the ball last was
         self.health = [0.0, 0.0]  # as shown on the bars
         self.stars: list[list[float]] = []  # x, y, seconds left, size, blocked
         self.shake, self.clock = 0.0, 0.0
@@ -81,6 +87,9 @@ class Effects:
         self.fighting = match[c.PHASE] == c.FIGHT
         for p in range(2):
             self._follow_beam(p, fighter, moves)
+            self.ball[p] = restore_part(fighter[p], moves) if self.fighting else 0.0
+            if self.ball[p] > 0:
+                self.ball_up[p] = ball_look(self.ball[p])[0]
 
     def _happened(self, event) -> None:
         kind, player, move = (int(event[i]) for i in (c.E_KIND, c.E_PLAYER, c.E_MOVE))
@@ -108,7 +117,9 @@ class Effects:
             burst(x, y + (62 if move == c.RESTORE else 34), 36, 230, colors.get(move, MAGIC), 0.5)
         elif kind == c.EV_HEAL:
             self.heal[player] = HEAL_SECONDS
-            burst(x, y + 34, 18, 90, (RED, (1.0, 0.6, 0.55)), 0.5, angle=math.pi / 2, spread=2.0)
+            self.since_heal[player] = 0.0
+            self.shake = max(self.shake, 2.5)
+            burst(x, y + 34, 30, 200, WARM, 0.4, size=3)
         elif kind == c.EV_BEAM_FIRE:
             self.shake = max(self.shake, 8.0)
             self.beam_age[player] = 0.0
@@ -156,7 +167,7 @@ class Effects:
             self.collapse[1 - p] = COLLAPSE_SECONDS
 
     def _update_beams(self, fighter, seconds: float) -> None:
-        gloom, rates = 0.0, [0.0] * 4
+        gloom, rates = 0.0, [0.0] * GOALS
         for p in range(2):
             part, done = self.part[p], self.part_done[p]
             self.beam_age[p] += seconds
@@ -178,6 +189,13 @@ class Effects:
                     self.shake = max(self.shake, 7.0)
                     self.waves.trigger(x - self.camera, FLOOR_Y - up)
                     self.sparks.burst(x, up, 70, 380, (*MAGIC, WHITE, WHITE), 0.5, size=3)
+            if self.ball[p] > 0:
+                gloom = max(gloom, 0.40 * min(self.ball[p] * 3.0, 1.0))
+                rates[BALLS + p] = 230.0 if self.ball[p] < 0.85 else 0.0
+            self.since_heal[p] += seconds
+            if self.since_heal[p] < MOTES_SECONDS and self.clock % 0.05 < seconds:
+                x, up = middle_of(fighter[p])
+                self.sparks.rise(x, up - 14, 7, WARM, 1.3)
         self.gloom += (gloom - self.gloom) * min(18.0 * seconds, 1.0)
         self.inflow.update(seconds, rates, rush="hush" in self.part)
 
@@ -192,6 +210,9 @@ class Effects:
     def goals(self, fighter) -> list[tuple[float, float]]:
         """Where the streaks of light are heading, on screen."""
         places = [*self.centre, *(middle_of(f) for f in fighter)]
+        for p, f in enumerate(fighter):
+            up = f[c.Y] / c.UNITS_PER_PIXEL + self.ball_up[p]
+            places.append((f[c.X] / c.UNITS_PER_PIXEL, up))
         return [(x - self.camera, FLOOR_Y - up) for x, up in places]
 
     def update(self, fighter, seconds: float) -> None:
@@ -270,3 +291,13 @@ def restore_part(f, moves) -> float:
         return 0.0
     startup, tick = int(moves[f[c.TYPE], c.RESTORE, c.M_STARTUP]), int(f[c.STATE_TICK])
     return (tick + 1) / (startup + 1) if tick <= startup else 0.0
+
+
+def ball_look(done: float) -> tuple[float, float, float]:
+    """The red ball of a Restore: pixels above the feet, radius and opacity."""
+    formed = min(done / 0.3, 1.0)
+    sunk = max(done - 0.3, 0.0) / 0.7
+    sunk = sunk * sunk * (3 - 2 * sunk)
+    # Smaller and clearer as it reaches his face, so his pose stays visible through it.
+    merging = max(sunk - 0.35, 0.0) / 0.65
+    return 92.0 - 58.0 * sunk, 19.0 * formed - 10.0 * merging, 1.0 - 0.55 * merging

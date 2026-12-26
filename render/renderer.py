@@ -5,7 +5,14 @@ import moderngl
 from render import match_hud
 from render.boxes import outline_rects
 from render.camera import camera_left
-from render.effects import COLLAPSE_SECONDS, FLASH_SECONDS, HIT_COLORS, Effects, beam_part
+from render.effects import (
+    COLLAPSE_SECONDS,
+    FLASH_SECONDS,
+    HIT_COLORS,
+    PULSE_SECONDS,
+    Effects,
+    beam_part,
+)
 from render.fighters import Fighters
 from render.hud import FrameTimes, TextCache
 from render.inflow import TRAIL
@@ -140,6 +147,7 @@ class Renderer:
                 self.particles.update(seconds)
             if self.stress:
                 effects.domain_on, effects.splash, effects.open = True, 1.0, 1.0
+                effects.since_heal = [t % PULSE_SECONDS for t in effects.since_heal]
                 effects.collapse = [left or COLLAPSE_SECONDS for left in effects.collapse]
             effects.update(fighter, seconds)
             self.fighters.update(fighter, rules, seconds, full=self.stress)
@@ -160,7 +168,9 @@ class Renderer:
         goals = effects.goals(shown)
         for p in range(2):
             self.powers.draw_collapse(p, *goals[2 + p], effects, self.seconds, calm, False)
+            self.powers.draw_pulse(*goals[2 + p], places[p][2], effects.since_heal[p], calm)
         self._draw_specks(effects.inflow.vertices(goals))
+        self._draw_specks(effects.sparks.vertices(camera, rising=True))
         outlined = effects.open > 0 or effects.splash > 0
         outlined = outlined or any(beam_part(f, moves)[0] for _, f in casting)
         outlined = outlined or max(effects.collapse) > 0

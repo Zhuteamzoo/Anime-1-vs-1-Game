@@ -318,3 +318,10 @@ The user then asked for a slightly slower charge and slightly more damage. This 
 | --- | --- |
 | Collapse Beam's windup is 50 ticks, up from 40 | More time to see it, and to jump or interrupt it |
 | It deals 280 damage, up from 250 | A bigger reward for the longer risk. After a hit, the shooter still never recovers before the opponent does. |
+
+**Restore**
+
+| Decision | Reason |
+| --- | --- |
+| The ball and the beam's orbs are shaded as glowing spheres | The old shading split them into two halves, which looked too much like a well-known ball from another game |
+| Motes rise behind the fighters | In front, they covered his face |

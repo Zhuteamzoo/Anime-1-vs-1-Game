@@ -10,6 +10,7 @@ from render.effects import (
     CLOSE_SECONDS,
     COLLAPSE_SECONDS,
     FLASH_TICKS,
+    PULSE_SECONDS,
     Effects,
     beam_part,
     restore_part,
@@ -325,3 +326,27 @@ def test_a_beam_that_wins_the_round_still_ends():
     d.frame(count=60)
     assert d.effects.collapse == [0, 0]
     assert d.effects.gloom < 0.05
+
+
+def test_restore_swirls_then_pulses_and_leaves_motes_rising():
+    d = Watched(gap=300)
+    d.a[c.HEALTH] = 500
+    d.frame(c.IN_SPECIAL)
+    heights, most = [], 0
+    while not d.count(c.EV_HEAL):
+        assert d.effects.since_heal[0] > PULSE_SECONDS
+        most = max(most, (d.effects.inflow.far > 0).sum())
+        d.frame()
+        if d.effects.ball[0] > 0:
+            heights.append(d.effects.ball_up[0])
+    assert most > 40
+    assert heights == sorted(heights, reverse=True)
+    assert d.effects.since_heal[0] <= 2 * FRAME
+    assert d.effects.ball_up[0] == heights[-1]  # what is left of the swirl does not jump
+    d.frame(count=36)
+    sparks = d.effects.sparks
+    motes = (sparks.life > 0) & (sparks.weight < 0)
+    assert motes.sum() > 30
+    before = sparks.position[motes, 1].copy()
+    d.frame()
+    assert np.all(sparks.position[motes, 1] > before)

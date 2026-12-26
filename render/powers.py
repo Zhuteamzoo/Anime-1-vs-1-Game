@@ -8,8 +8,10 @@ from render.effects import (
     BLUE,
     COLLAPSE_SECONDS,
     GREEN,
+    PULSE_SECONDS,
     RED,
     SWELL_SECONDS,
+    ball_look,
     beam_centre,
     beam_part,
     restore_part,
@@ -31,7 +33,7 @@ class Powers:
         )
         self.domain.program["u_floor"] = FLOOR_Y
         self.batches = {}
-        for name in ("ball", "nova", "beam"):
+        for name in ("ball", "nova", "beam", "ring"):
             program = ctx.program(shaders["sprite.vert"], shaders[f"{name}.frag"])
             program["u_target"] = size
             self.batches[name] = ctx.vertex_array(program, [])
@@ -135,15 +137,21 @@ class Powers:
     def draw_restore(self, f, x: int, y: int, moves, seconds: float) -> None:
         """A red ball that forms overhead, sinks and melts into him as it lands."""
         done = restore_part(f, moves)
-        if done <= 0:
+        if done > 0:
+            up, radius, alpha = ball_look(done)
+            radius += 1.2 * math.sin(seconds * 14.0) * alpha
+            self.ball(x, y - up, radius, RED, alpha, seconds)
+
+    def draw_pulse(self, x: float, y: float, feet: float, since: float, calm: bool) -> None:
+        """The rings as the ball merges: one around him and one along the floor."""
+        done = since / PULSE_SECONDS
+        if done >= 1.0:
             return
-        formed = min(done / 0.3, 1.0)
-        sunk = max(done - 0.3, 0.0) / 0.7
-        sunk = sunk * sunk * (3 - 2 * sunk)
-        up = 88.0 - 54.0 * sunk
-        # Smaller and clearer as it reaches his face, so his pose stays visible through it.
-        merging = max(sunk - 0.35, 0.0) / 0.65
-        self.ball(x, y - up, 17.0 * formed - 8.0 * merging, RED, 1.0 - 0.55 * merging, seconds)
+        alpha = 0.45 if calm else 0.95
+        for middle, wide, flat in ((y, 150, 1.0), (feet, 230, 0.16)):
+            tall = round(wide * flat)
+            rect = (round(x) - wide // 2, round(middle) - tall // 2, wide, tall)
+            self._quad("ring", rect, done=done, flat=flat, color=RED, alpha=alpha)
 
     def ball(self, x: float, y: float, radius: float, color, alpha: float, seconds: float) -> None:
         reach = math.ceil(radius * 2) + 1

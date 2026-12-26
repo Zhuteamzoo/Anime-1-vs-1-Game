@@ -17,6 +17,7 @@ Run with: uv run python -m tools.search_combos
 import os
 import time
 from dataclasses import dataclass
+from functools import cache
 from multiprocessing import Pool, Value
 
 import numpy as np
@@ -55,6 +56,7 @@ NUMBERS = {
 JUMPS = {"jump": UP, "jump forward": UP | RIGHT, "jump back": UP | LEFT}
 MOVEMENT = {"walk": RIGHT, "walk back": LEFT, "dash": RIGHT | c.IN_DASH}
 AIR = {"Air attack": c.IN_LIGHT}
+AIR_JUMPS = {f"double {name}": buttons for name, buttons in JUMPS.items()}
 WAIT = {"": 0}
 # A throw misses anyone who is stunned or airborne, so it can only open a combo.
 STARTED = WAIT | MOVEMENT | JUMPS | {k: v for k, v in ATTACKS.items() if k != "Throw"}
@@ -63,8 +65,8 @@ JUGGLE_TICKS = {"walk": 4, "": 2}
 AIR_LAUNCHES = 200
 AIR_POSITIONS = 2_000
 # How far from a wall it stops mattering while player 1 is in the air or no hit has landed yet.
-WALL_BEHIND_ATTACKER = 60 * UNIT
-WALL_BEHIND_OPPONENT = 160 * UNIT
+WALL_BEHIND_ATTACKER = 100 * UNIT
+WALL_BEHIND_OPPONENT = 200 * UNIT
 # The furthest player 1 can still back off inside a ground combo, in pixels: 9 while free after a
 # Pull and 26 in a last jump. Both come from the stun left over after recovery, so check them
 # again if stun, recovery or movement values change.
@@ -77,6 +79,24 @@ def mirrored(buttons: int) -> int:
     if buttons & (LEFT | RIGHT):
         buttons ^= LEFT | RIGHT
     return buttons
+
+
+@cache
+def peak(speed: int, gravity: int) -> int:
+    """How much higher something moving up at this speed still goes."""
+    height = 0
+    while speed > 0:
+        height, speed = height + speed, speed - gravity
+    return height
+
+
+@cache
+def fall_ticks(height: int, speed: int, gravity: int) -> int:
+    """Ticks until it is back on the floor."""
+    ticks = 0
+    while height > 0 or speed > 0:
+        height, speed, ticks = height + speed, speed - gravity, ticks + 1
+    return ticks
 
 
 class Endless(Exception):
@@ -101,7 +121,7 @@ def starts() -> list[Start]:
             result.append(Start(f"{place}, {gap} apart", x, gap))
             if gap <= 46:
                 result.append(Start(f"{place}, {gap} apart, crouching", x, gap, crouch=True))
-                for height in (10, 30, 50):
+                for height in (10, 30, 50, 100):
                     label = f"{place}, {gap} apart, opponent {height} up"
                     result.append(Start(label, x, gap, height))
     return result
@@ -116,7 +136,6 @@ class Search:
         self.floor_hits = -(-(100 - floor) // step_size)  # scaling stops changing here
         self.most_damage_at: dict[tuple, int] = {}
         self.damage, self.route, self.ceiling = 0, (), 0
-        self.longest_fall = self.find_longest_fall()
         self.second_pull = (0, ())  # the strongest combo with two Pulls in it
         self.last_hit_repeated = False
         self.opponent_input = 0
@@ -155,7 +174,11 @@ class Search:
                 return JUMPS | ATTACKS
             return JUGGLE if b[c.STATE] == c.LAUNCHED else STARTED
         if a[c.STATE] == c.JUMP:
-            return WAIT | AIR
+            if a[c.AIR_JUMPS] >= self.rules[c.R_AIR_JUMPS] or a[c.PREV_INPUT] & UP:
+                return WAIT | AIR
+            if b[c.STATE] == c.LAUNCHED:
+                return WAIT | AIR | {k: v for k, v in AIR_JUMPS.items() if "back" not in k}
+            return WAIT | AIR | AIR_JUMPS
         if a[c.STATE] == c.ATTACK and a[c.CONTACT] == c.TOUCHED_HIT:
             allowed = int(self.moves[a[c.TYPE], a[c.MOVE], c.M_CANCELS])
             result = dict(WAIT)
@@ -205,6 +228,7 @@ class Search:
             a[c.Y],
             a[c.VY],
             a[c.CROUCHING],
+            (a[c.AIR_JUMPS], a[c.PREV_INPUT] & UP) if state == c.JUMP else 0,
             a[c.BUFFER_BUTTON],
             *push(a),
             abs(b[c.X] - a[c.X]),
@@ -230,13 +254,22 @@ class Search:
         changes in the same way with or without a wall (to within 1/256 pixel). The wall behind
         the opponent then matters only if player 1 could jump past them, and nobody can do that
         between two hits. The wall behind player 1 matters only if they can still back off."""
-        on_ground = a[c.Y] == 0 and a[c.STATE] != c.JUMP
-        if not on_ground or b[c.STATE] != c.HIT_STUN:
+        if b[c.STATE] != c.HIT_STUN:
             return WALL_BEHIND_ATTACKER, WALL_BEHIND_OPPONENT
+        pulled = b[c.COMBO_MOVES] >> c.PULL & 1
+        # Until the next hit they can go back no longer than the stun lasts.
+        drift = int(self.rules[c.R_JUMP_SIDEWAYS]) * (b[c.STUN] + 1)
+        if a[c.Y] > 0 or a[c.STATE] == c.JUMP:
+            if a[c.STATE] == c.ATTACK and a[c.VX] * a[c.SIDE] <= 0:
+                drift = 0  # an air attack keeps its direction, and this one is not going back
+            later = BACK_OFF_AFTER_PULL if pulled else BACK_OFF_BEFORE_PULL
+            return min(later + drift, WALL_BEHIND_ATTACKER), WALL_BEHIND_OPPONENT
         attacking = a[c.STATE] == c.ATTACK and a[c.MOVE] != c.PULL
-        if b[c.COMBO_MOVES] >> c.PULL & 1:
+        if pulled:
             return (0 if attacking else BACK_OFF_AFTER_PULL), 0
-        return (BACK_OFF_BEFORE_PULL if attacking else WALL_BEHIND_ATTACKER), 0
+        if attacking:
+            return BACK_OFF_BEFORE_PULL, 0
+        return min(BACK_OFF_BEFORE_PULL + drift, WALL_BEHIND_ATTACKER), 0
 
     def ground_pass(self, group: list[Start]) -> None:
         for start in group:
@@ -404,32 +437,16 @@ class Search:
                     self.shared_best.value = max(self.shared_best.value, damage)
 
     def ticks_to_land(self, f) -> int:
-        y, vy, ticks = int(f[c.Y]), int(f[c.VY]), 0
-        while y > 0 or vy > 0:
-            y, vy, ticks = y + vy, vy - int(self.rules[c.R_GRAVITY]), ticks + 1
-        return ticks
+        return fall_ticks(int(f[c.Y]), int(f[c.VY]), int(self.rules[c.R_GRAVITY]))
 
-    def find_longest_fall(self) -> int:
-        """The most ticks a launched opponent can stay up between two hits: every pop starts
-        from the top of the one before, beginning from the highest jump or launch."""
-
-        def peak(speed):
-            height = 0
-            while speed > 0:
-                height, speed = height + speed, speed - gravity
-            return height
-
-        def fall(height, speed):
-            ticks = 0
-            while height > 0 or speed > 0:
-                height, speed, ticks = height + speed, speed - gravity, ticks + 1
-            return ticks
-
+    def longest_fall(self, b) -> int:
+        """At most how many ticks can pass between two hits before this opponent lands. Every
+        pop is taken to start from the top of the one before."""
         gravity, pop = int(self.rules[c.R_GRAVITY]), int(self.rules[c.R_AIR_POP])
+        top = int(b[c.Y]) + peak(abs(int(b[c.VY])), gravity)  # rising, or where it fell from
+        top += peak(pop, gravity) * int(self.rules[c.R_AIR_LIMIT] - b[c.AIR_HITS])
         launch = int(self.moves[..., c.M_LAUNCH].max())
-        top = max(peak(int(self.rules[c.R_JUMP_SPEED])), peak(launch))
-        top += peak(pop) * (int(self.rules[c.R_AIR_LIMIT]) - 1)
-        return max(fall(top, pop), fall(0, launch))
+        return max(fall_ticks(top, pop, gravity), fall_ticks(0, launch, gravity))
 
     def last_hittable(self, b) -> int:
         """The last tick from now on which the opponent can still be hit in this combo."""
@@ -467,7 +484,7 @@ class Search:
     def most_air_damage(self, b) -> int:
         """More than any real follow-up: every air hit left is the strongest move."""
         # Throws miss in the air, and a windup longer than any fall cannot finish in time.
-        quick = self.moves[0, :, c.M_STARTUP] < self.longest_fall
+        quick = self.moves[0, :, c.M_STARTUP] < self.longest_fall(b)
         strikes = [i for i in range(c.MOVE_COUNT) if i != c.THROW and quick[i]]
         strongest = int(self.moves[0, strikes, c.M_DAMAGE].max())
         total = 0
@@ -496,7 +513,7 @@ class Search:
         a, b = fighter[0]
         b[c.HEALTH] = self.rules[c.R_HEALTH]  # never let a knockout cut the search short
         match[0, c.TIMER] = self.rules[c.R_ROUND_TICKS] - 1  # time never runs out
-        a[c.PREV_INPUT] = 0  # every press is a new one
+        a[c.PREV_INPUT] &= UP  # every press is a new one, but a double jump needs a release
         in_combo = b[c.COMBO_HITS] > 0
         pulled_before = b[c.COMBO_MOVES] >> c.PULL & 1
         step(
@@ -561,11 +578,14 @@ def search_air(launch):
 
 
 def groups() -> list[list[Start]]:
+    """Starts that share positions are searched together. With the attacker at the wall they
+    share few, because the room behind them matters, so those run side by side instead."""
     found = {}
     for start in starts():
-        found.setdefault((start.x == 14, start.x == 400, start.crouch, start.height), []).append(
-            start
-        )
+        at_wall = start.x == 14
+        alone = start.gap if at_wall else 0
+        key = (at_wall, alone, start.x == 400, start.crouch, start.height)
+        found.setdefault(key, []).append(start)
     return sorted(found.values(), key=lambda group: group[0].height)
 
 

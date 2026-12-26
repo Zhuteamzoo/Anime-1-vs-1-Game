@@ -59,6 +59,8 @@ def build_rules(config: dict) -> np.ndarray:
     rules[c.R_JUMP_SPEED] = to_units(movement["jump_speed"])
     rules[c.R_GRAVITY] = movement["gravity_units"]
     rules[c.R_JUMP_SIDEWAYS] = to_units(movement["jump_sideways"])
+    rules[c.R_AIR_JUMPS] = movement["air_jumps"]
+    rules[c.R_AIR_JUMP_SPEED] = to_units(movement["air_jump_speed"])
     rules[c.R_LANDING_TICKS] = movement["landing_ticks"]
     rules[c.R_BODY_WIDTH] = to_units(body["width"])
     rules[c.R_STAND_HEIGHT] = to_units(body["stand_height"])

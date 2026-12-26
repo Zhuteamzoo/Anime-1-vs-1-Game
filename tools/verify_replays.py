@@ -22,6 +22,7 @@ def verify(paths: list[Path]) -> dict:
         "with_timeout": 0,
         "with_double_fall": 0,
         "with_domain": 0,
+        "with_double_jump": 0,
     }
     hit_names = {
         number: f"with_{name}_hit" for name, number in MOVE_NUMBERS.items() if number != c.DOMAIN
@@ -35,6 +36,8 @@ def verify(paths: list[Path]) -> dict:
                 (fighter[0, :, c.STATE] == c.BLOCK_STUN) & (fighter[0, :, c.STATE_TICK] == 0)
             ).any():
                 seen.add("with_blocks")
+            if fighter[0, :, c.AIR_JUMPS].any():
+                seen.add("with_double_jump")
             for f in fighter[0]:
                 if f[c.CONTACT] == c.TOUCHED_HIT and f[c.MOVE] != c.NO_MOVE:
                     seen.add(hit_names[int(f[c.MOVE])])

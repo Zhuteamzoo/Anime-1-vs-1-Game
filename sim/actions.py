@@ -9,7 +9,8 @@ ALL_ACTIONS = (1 << (c.MOVE_COUNT + 1)) - 1
 
 
 def update_buffer(f, buttons, rules, frozen):
-    """Remember the newest press. Waiting presses do not grow old while the fight is frozen."""
+    """Remember the newest press. Waiting presses do not grow old while the fight is frozen.
+    Nor does a dash pressed during a dash, which outlasts the buffer."""
     pressed = buttons & ~f[c.PREV_INPUT]  # holding a button does not repeat it
     if pressed & c.IN_SUPER:
         button = c.IN_SUPER
@@ -29,7 +30,11 @@ def update_buffer(f, buttons, rules, frozen):
         f[c.BUFFER_BUTTON] = button
         f[c.BUFFER_HELD] = buttons & c.DIRECTIONS
         f[c.BUFFER_LEFT] = rules[c.R_BUFFER]
-    elif not frozen and f[c.BUFFER_BUTTON] != 0:
+    elif (
+        not frozen
+        and f[c.BUFFER_BUTTON] != 0
+        and not (f[c.STATE] == c.DASH and f[c.BUFFER_BUTTON] == c.IN_DASH)
+    ):
         if f[c.BUFFER_LEFT] == 0:
             clear_buffer(f)
         else:
@@ -120,6 +125,15 @@ def start_jump(p, f, direction, rules, events):
     add_fighter_event(events, c.EV_JUMP, p, f)
 
 
+def try_air_jump(p, f, buttons, rules, events):
+    """Needs a new press of up, so holding it from the first jump does nothing."""
+    pressed = buttons & ~f[c.PREV_INPUT]
+    if pressed & c.IN_UP and f[c.AIR_JUMPS] < rules[c.R_AIR_JUMPS]:
+        start_jump(p, f, held_direction(buttons), rules, events)
+        f[c.VY] = rules[c.R_AIR_JUMP_SPEED]
+        f[c.AIR_JUMPS] += 1
+
+
 def act_when_free(p, f, buttons, allowed, rules, moves, events):
     """Attack, then dash, jump, crouch, walk or stand."""
     f[c.FACING] = -f[c.SIDE]
@@ -161,10 +175,12 @@ def choose_action(p, f, buttons, allowed, rules, moves, events):
     if is_free(f):
         act_when_free(p, f, buttons, allowed, rules, moves, events)
     elif state == c.JUMP:
-        # An air attack lasts until landing, so there is only ever one per jump.
+        # An air attack lasts until landing, so there is only ever one, and no jump after it.
         pressed = f[c.BUFFER_BUTTON] == c.IN_LIGHT or f[c.BUFFER_BUTTON] == c.IN_HEAVY
         if pressed and can_start(f, c.AIR, allowed, moves):
             start_attack(p, f, c.AIR, moves, events)
+        else:
+            try_air_jump(p, f, buttons, rules, events)
     elif state == c.ATTACK and f[c.CONTACT] == c.TOUCHED_HIT:
         try_cancel(p, f, buttons, allowed, rules, moves, events)
     elif state == c.BLOCK_STUN:

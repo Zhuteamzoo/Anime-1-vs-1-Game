@@ -70,6 +70,7 @@ def move_by_speed(p, f, rules, events):
 
 
 def touch_floor(p, f, events):
+    f[c.AIR_JUMPS] = 0
     if f[c.STATE] == c.LAUNCHED:
         f[c.STATE] = c.DOWN
         f[c.CROUCHING] = 1  # lying down is as low as crouching

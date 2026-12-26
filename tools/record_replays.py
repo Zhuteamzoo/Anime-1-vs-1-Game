@@ -48,6 +48,8 @@ class Player:
         toward, away = (c.IN_RIGHT, c.IN_LEFT) if side < 0 else (c.IN_LEFT, c.IN_RIGHT)
         if me[c.STATE] == c.JUMP and self.rng.random() < 0.5:
             return c.IN_LIGHT
+        if me[c.STATE] == c.JUMP and self.rng.random() < 0.5:
+            return JUMPS[self.rng.integers(3)]  # a double jump, unless up was already held
         if me[c.CONTACT] == c.TOUCHED_HIT and self.rng.random() < 0.6:  # try a cancel
             return ATTACKS[self.rng.integers(len(ATTACKS))] | c.IN_UP
         near = abs(me[c.X] - other[c.X]) < 60 * c.UNITS_PER_PIXEL

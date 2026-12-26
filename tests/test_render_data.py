@@ -1,9 +1,14 @@
 import numpy as np
 import pytest
+from helpers import CONFIG, RULES, UNIT, Duel
 
+from render.boxes import screen_rect
+from render.camera import camera_left
 from render.particles import COUNT, Particles
 from render.shockwaves import DURATION, MAX_WAVES, Shockwaves
-from render.viewport import Viewport, fit
+from render.viewport import GAME_WIDTH, Viewport, fit
+from sim import columns as c
+from sim.combat import hurtbox
 
 
 @pytest.mark.parametrize(
@@ -39,3 +44,44 @@ def test_shockwave_ends_and_slots_are_reused():
     assert waves.active == MAX_WAVES
     waves.update(DURATION)
     assert waves.active == 0
+
+
+HUD_BOTTOM = 29  # the lowest edge of the health and meter bars
+
+
+@pytest.mark.parametrize("walls", ["left", "open", "right"])
+def test_highest_double_jumps_stay_on_screen_below_the_bars(walls):
+    """Both fighters, as far apart as they can get, jumping again at the top of the first."""
+    apart = CONFIG["stage"]["max_separation"]
+    left = {"left": 14, "open": 260, "right": 960 - 14 - apart}[walls]
+    duel = Duel(gap=apart, at=left)
+    highest = 0
+    duel.tick(c.IN_UP, c.IN_UP)
+    for tick in range(90):
+        again = c.IN_UP if tick == 18 else 0
+        duel.tick(again | c.IN_LEFT, again | c.IN_RIGHT)
+        camera = camera_left(duel.a[c.X] / UNIT, duel.b[c.X] / UNIT, CONFIG["stage"]["width"])
+        for f in (duel.a, duel.b):
+            x, y, width, _ = screen_rect(hurtbox(f, RULES), camera)
+            assert x >= 0 and x + width <= GAME_WIDTH
+            assert y > HUD_BOTTOM
+            highest = max(highest, f[c.Y] / UNIT)
+    print(f"highest feet: {highest:.1f} pixels")
+    assert 125 < highest < 130
+
+
+def test_an_opponent_hit_at_the_top_of_a_double_jump_stays_on_screen():
+    duel = Duel(gap=34)
+    duel.tick(0, c.IN_UP)
+    for tick in range(35):
+        duel.tick(0, c.IN_UP if tick == 18 else 0)
+    # Three hits, each at the top of the last pop, is more than a real combo can do.
+    for _ in range(3):
+        duel.a[c.Y], duel.a[c.STATE], duel.a[c.MOVE] = duel.b[c.Y], c.ATTACK, c.AIR
+        duel.a[c.STATE_TICK], duel.a[c.CONTACT] = 8, c.NO_CONTACT
+        duel.a[c.X] = duel.b[c.X] - 34 * UNIT
+        duel.until(c.EV_HIT)
+        duel.thaw()
+        while duel.b[c.VY] > 0:
+            duel.tick()
+            assert screen_rect(hurtbox(duel.b, RULES), 0)[1] >= 0

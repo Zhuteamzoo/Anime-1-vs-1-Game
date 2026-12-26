@@ -193,3 +193,20 @@ Both were asked for by the user. `RULES_VERSION` is now 4 and the 100 test match
 - Costs and the other meter rules are unchanged. Dealing 200 damage now pays for Collapse Beam, and 400 pays for Event Horizon.
 - Matches can now last up to about seven minutes of fighting, plus freezes and pauses.
 - Combo search rerun in 3 minutes 55 seconds: strongest found 362, ceiling 383, none endless. This is the same as before, because meter does not change what can combo.
+
+### Dash and double jump (25 December 2026)
+
+Both were asked for by the user. `RULES_VERSION` is now 5 and the 100 test matches were recorded again.
+
+**The full combo search has not passed for this version.** It was stopped by the user before finishing. The "none over 500, none endless" result above belongs to the rules before the double jump. The starts in the open and with the opponent at the wall finished their ground part. The starts with the attacker at the wall, and all of the air part, did not finish, so there is no strongest combo or ceiling to report.
+
+- **Dash delay:** there was never a cooldown. A dash lasts 14 ticks but a press was remembered for only 6, so a second press in the first 7 ticks of a dash was thrown away. A dash pressed during a dash is now remembered until that dash ends, and the next one starts with no gap.
+- **Double jump:** one extra jump in the air at upward speed 6.
+
+| Decision | Reason |
+| --- | --- |
+| With no direction held, a double jump goes straight up | The same as the first jump |
+| If an attack and jump are pressed on the same tick in the air, the attack wins | Attacks already come before jumps on the ground |
+| Up pressed during a freeze and still held when it ends counts as a new press | Otherwise a double jump pressed as Event Horizon begins would be lost |
+| Being knocked down also gives the double jump back | It is a landing |
+| The camera still never moves up | The highest double jump lifts the feet 127 pixels, and the whole body stays below the health and meter bars |

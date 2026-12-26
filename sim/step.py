@@ -47,6 +47,9 @@ def step_match(match, fighter, events, inputs, rules, moves):
         update_buffer(fighter[1], buttons_1, rules, frozen)
         if frozen:
             match[c.FREEZE] -= 1
+            # Up pressed now and still held afterwards is a new press then.
+            buttons_0 &= fighter[0, c.PREV_INPUT] | ~c.IN_UP
+            buttons_1 &= fighter[1, c.PREV_INPUT] | ~c.IN_UP
         else:
             fight_tick(match, fighter, buttons_0, buttons_1, rules, moves, events)
     elif match[c.PHASE] == c.PAUSE:

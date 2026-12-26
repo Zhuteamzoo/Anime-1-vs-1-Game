@@ -42,6 +42,8 @@ class Movement(Strict):
     jump_speed: Length
     gravity_units: Count
     jump_sideways: Length
+    air_jumps: Whole
+    air_jump_speed: Length
     landing_ticks: Count
 
 

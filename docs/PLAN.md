@@ -103,6 +103,8 @@ The full roster is five original fighters. Version 1 has the first two, one flat
 | Power meter | 0 to 100. Gain 1 per 4 damage dealt and 1 per 5 damage taken |
 | Stage width | 960 game pixels, two screens wide |
 | Input buffer | 6 ticks (100 ms), so slightly early presses still count |
+| Dash | 4 pixels a tick for 14 ticks. The next can start as soon as it ends |
+| Jump | Upward speed 7, plus one extra jump in the air at speed 6 |
 | Hitstop | 6 ticks on light hits, 10 on heavy, 16 on supers |
 | Combo damage | Each extra hit does 10% less, down to a 30% floor |
 | Controls | Direction plus Light, Heavy, Special, Super, Throw and Dash |
@@ -145,7 +147,7 @@ Each fighter has two specials and one super. Every big power has a visible windu
 | --- | --- | --- | --- | --- | --- |
 | Big Orb Guy | Pull | Special 1, free | 16 | Drags the opponent 80 pixels closer, 40 damage | Block or jump |
 | Big Orb Guy | Collapse Beam | Special 2, 50 | 40 | Full-screen beam, 250 damage | Jump, or hit Big Orb Guy during the windup |
-| Big Orb Guy | Event Horizon (domain) | Super, 100 | 30 | For 3 seconds the opponent can move and block, but cannot attack or dash | Keep blocking and escape throws |
+| Big Orb Guy | Event Horizon (domain) | Super, 100 | 30 | For 3 seconds the opponent can move, double jump and block, but cannot attack or dash | Keep blocking and escape throws |
 | Chop Lord | Far Cut | Special 1, free | 16 | Flying slash, 90 damage | Block or jump |
 | Chop Lord | Cross Cut | Special 2, free | 8 | Close double slash, 100 damage | Block, then punish |
 | Chop Lord | Blade Garden (domain) | Super, 100 | 30 | For 3 seconds, slashes hit within 160 pixels, up to 225 damage | Leave the area, or block |

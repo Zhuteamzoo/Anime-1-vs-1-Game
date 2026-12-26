@@ -289,3 +289,45 @@ def test_the_domain_itself_never_touches_anyone():
     duel = start_domain(gap=28)
     assert duel.b[c.HEALTH] == 1000
     assert MOVES_0[c.DOMAIN, c.M_DAMAGE] == 0
+
+
+def test_the_trapped_player_can_double_jump_but_not_dash():
+    duel = start_domain(gap=200)
+    duel.tick(0, UP)
+    duel.tick(count=10)
+    duel.tick(0, UP)
+    assert duel.b[c.VY] == 6 * UNIT - RULES[c.R_GRAVITY]
+    assert duel.m[c.DOMAIN_OWNER] == c.PLAYER_1
+    while duel.b[c.Y] > 0:
+        duel.tick(0, c.IN_DASH)
+        duel.tick()
+    duel.tick(count=5)
+    duel.tick(0, c.IN_DASH)
+    assert duel.m[c.DOMAIN_OWNER] == c.PLAYER_1
+    assert duel.count(c.EV_JUMP) == 2 and duel.count(c.EV_DASH) == 0
+
+
+def test_a_dash_remembered_from_before_the_domain_does_not_start_inside_it():
+    duel = ready(gap=300)
+    duel.tick(DOMAIN)
+    duel.thaw()
+    duel.tick(count=20)
+    duel.tick(0, c.IN_DASH)
+    duel.tick()
+    duel.tick(0, c.IN_DASH)
+    duel.until(c.EV_DOMAIN_START)
+    duel.tick(count=30)
+    assert duel.count(c.EV_DASH) == 1
+
+
+@pytest.mark.parametrize("held_on", [True, False])
+def test_double_jump_pressed_in_the_domain_freeze_counts_if_still_held(held_on):
+    duel = ready(gap=300)
+    duel.tick(0, UP)
+    duel.tick(count=10)
+    duel.tick(DOMAIN)
+    duel.tick(count=5)
+    duel.tick(0, UP, count=5)
+    duel.thaw(0, UP if held_on else 0)
+    duel.tick(0, UP if held_on else 0, count=3)
+    assert duel.count(c.EV_JUMP) == (2 if held_on else 1)

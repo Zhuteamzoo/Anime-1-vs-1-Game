@@ -20,7 +20,8 @@ Then work in three stages. After each one, run the checks, commit, tell me what 
 | --- | --- |
 | Light / Down + Light | Light / Low, as now |
 | Heavy / Down + Heavy | Heavy / Launcher (replaces the milestone 1 choice) |
-| Light or Heavy in the air | Air attack, once per jump |
+| Light or Heavy in the air | Air attack, once until landing, even after a double jump |
+| A new press of jump in the air | Double jump, once until landing |
 | Throw | Throw |
 | Special / Down + Special | Pull / Collapse Beam |
 | Super | Event Horizon |
@@ -48,7 +49,7 @@ Timings are in ticks and distances in pixels. The plan already sets damage and t
 ## Rules
 
 - **Hitstop:** 6 ticks for Light, Low, Air attack, Throw and Pull; 10 for Heavy and Launcher; 16 for Collapse Beam. Blocked hits use half. The whole fight freezes, including the round timer, but button presses are still remembered.
-- **Input buffer:** remember the latest attack or dash press for 6 ticks, with the direction held at that moment. Use it once, then clear it.
+- **Input buffer:** remember the latest attack or dash press for 6 ticks, with the direction held at that moment. Use it once, then clear it. A dash pressed during a dash is remembered until that dash ends.
 - **Cancels:** only on a hit, never on a block. List each one in the move data.
   - Light into Low, Heavy, Launcher or any power
   - Low into Heavy, Launcher or any power
@@ -57,11 +58,13 @@ Timings are in ticks and distances in pixels. The plan already sets damage and t
 - **Combos:** a combo lasts while the opponent cannot act. Each extra hit does 10% less damage, down to 30%.
 - **Air hits:** Launcher sends the opponent up at 6 pixels per tick. Any hit on an airborne fighter pops them up at 3 and leads to a knockdown. After three air hits in one combo, they cannot be hit again until they stand up.
 - **Knockdown:** 30 ticks down and 12 getting up. They cannot be hit during either.
+- **Double jump:** one extra jump in the air, on a new press. It sets upward speed to 6 and goes toward the held direction, or straight up. It comes back on landing. It cannot be used while stunned, knocked down or during an air attack.
+- **Dash:** a new dash can start as soon as the last one ends. A dash cannot be interrupted by your own attack or block.
 - **Air attack:** must be blocked standing. It ends on landing, followed by 4 ticks of landing recovery.
 - **Throw:** misses anyone who is airborne, stunned or knocked down. If both throws connect on the same tick, the fighters push apart with no damage.
 - **Power meter:** starts at 0 and carries over between rounds. Gain 1 per 4 damage dealt and 1 per 5 damage taken. Moves that cost meter give their user none. Store it finely enough that small hits are not rounded away. It is spent when the windup starts, so an interrupted power is lost.
 - **Collapse Beam:** can be blocked or jumped. Any hit during the windup stops it.
-- **Event Horizon:** starts with a 30-tick freeze, and any hit during its windup stops it. For 180 ticks the opponent can move, jump and block, but cannot start an attack, power, throw or dash. An attack already under way finishes. The user gains no meter while it is active.
+- **Event Horizon:** starts with a 30-tick freeze, and any hit during its windup stops it. For 180 ticks the opponent can move, jump, double jump and block, but cannot start an attack, power, throw or dash. An attack already under way finishes. The user gains no meter while it is active.
 - **One domain at a time:** Super does nothing while a domain is active. If both would start on the same tick, they cancel out and both meters are spent. A domain ends with the round.
 
 ## Architecture

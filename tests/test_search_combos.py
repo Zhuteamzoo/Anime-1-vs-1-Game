@@ -18,7 +18,9 @@ def altered(**changes):
 
 def small():
     """Few enough routes to search completely in a moment."""
-    config = altered(light={"cancels": ["heavy"]}, low={"cancels": []}, heavy={"cancels": ["pull"]})
+    config = altered(
+        light={"cancels": ["heavy"]}, low={"cancels": []}, heavy={"cancels": ["launcher"]}
+    )
     config["fighters"][0]["moves"]["air"]["hit_stun"] = 6
     return config
 
@@ -29,18 +31,10 @@ def test_it_finds_an_endless_combo():
         Search(broken).ground_pass([Start("touching", 400, 28)])
 
 
-def test_a_pull_that_never_weakens_is_endless():
-    """The loop the 20-tick second Pull exists to prevent."""
-    broken = altered(pull={"repeat_hit_stun": 36})
-    with pytest.raises(Endless):
-        Search(broken).ground_pass([Start("touching", 400, 28)])
-
-
-def test_it_finds_a_second_pull_and_plays_a_launch_on():
+def test_it_plays_a_launch_on():
     search = Search(small())
     search.ground_pass([Start("near", 400, 40)])
-    assert search.second_pull[1].count("Pull") == 2
-    assert 0 < search.second_pull[0] <= search.damage <= search.ceiling
+    assert 0 < search.damage <= search.ceiling
     launch = max(search.launches.values(), key=lambda item: item[0])
     in_air = Search(small())
     in_air.air_pass(launch, limit=2_000)
@@ -57,7 +51,6 @@ def test_leaving_out_hopeless_routes_changes_nothing(monkeypatch):
     full.ground_pass(group)
     assert len(quick.edges) < len(full.edges)
     assert quick.damage == full.damage
-    assert quick.second_pull[0] == full.second_pull[0]
     assert quick.ceiling == full.ceiling
 
 
@@ -70,4 +63,3 @@ def test_ignoring_far_walls_changes_nothing(monkeypatch):
             search.ground_pass([Start("start", x, 40)])
         assert len(quick.edges) <= len(full.edges)
         assert (quick.damage, quick.ceiling) == (full.damage, full.ceiling)
-        assert quick.second_pull[0] == full.second_pull[0]

@@ -36,7 +36,8 @@ def test_100_recorded_matches_replay_exactly_in_fresh_processes():
     assert total["with_double_fall"] >= 3
     assert total["with_domain"] >= 10
     assert total["with_double_jump"] >= 10
-    for move in ("light", "heavy", "low", "launcher", "air", "throw", "pull", "beam"):
+    assert total["with_restore"] >= 10
+    for move in ("light", "heavy", "low", "launcher", "air", "throw", "beam"):
         assert total[f"with_{move}_hit"] >= 10, move
 
 

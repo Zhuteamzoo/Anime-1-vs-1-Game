@@ -11,7 +11,7 @@ MOVE_NUMBERS = {
     "launcher": c.LAUNCHER,
     "air": c.AIR,
     "throw": c.THROW,
-    "pull": c.PULL,
+    "restore": c.RESTORE,
     "beam": c.BEAM,
     "domain": c.DOMAIN,
 }
@@ -97,14 +97,14 @@ def build(config: dict) -> tuple[np.ndarray, np.ndarray]:
             row[c.M_BOTTOM] = to_units(data["bottom"])
             row[c.M_TOP] = to_units(data["top"])
             row[c.M_HIT_STUN] = data["hit_stun"]
-            row[c.M_REPEAT_STUN] = data.get("repeat_hit_stun", data["hit_stun"])
             row[c.M_BLOCK_STUN] = data["block_stun"]
             row[c.M_PUSH] = to_units(data["push"])
-            row[c.M_BLOCK_PUSH] = to_units(data.get("block_push", data["push"]))
             row[c.M_HITSTOP] = data["hitstop"]
             row[c.M_LAUNCH] = to_units(data["launch_speed"])
             row[c.M_GUARD] = GUARDS[data["guard"]]
             row[c.M_CANCELS] = sum(1 << CANCEL_BITS[into] for into in data["cancels"])
             row[c.M_COST] = data.get("meter_cost", 0) * c.METER_UNITS
             row[c.M_START_FREEZE] = data.get("start_freeze", 0)
+            row[c.M_HEAL] = data.get("heal", 0)
+            row[c.M_ONCE] = int(data.get("once_per_round", False))
     return build_rules(config), moves

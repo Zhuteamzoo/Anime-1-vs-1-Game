@@ -114,7 +114,7 @@ Simple button controls beat long motion inputs here. New players learn them fast
 
 ### Fighters
 
-Names are confirmed; looks are placeholders. Big Orb Guy and Chop Lord come first because together they test the hardest systems: projectiles, pulls and domains.
+Names are confirmed; looks are placeholders. Big Orb Guy and Chop Lord come first because together they test the hardest systems: projectiles, healing and domains.
 
 | Order | Fighter | Style | Look | Weakness |
 | --- | --- | --- | --- | --- |
@@ -137,7 +137,7 @@ All timings are in ticks; 60 ticks is one second.
 | Air attack | 8 | 6 | Until landing | 60 | Must be blocked standing |
 | Throw | 6 | 2 | 28 | 100 | Beats blocking |
 
-Light, Heavy and Special moves can cancel into the next stronger move when they hit. Every cancel must be listed in the move data, never hidden in logic.
+Light, Heavy and Special moves can cancel into the next stronger move when they hit. Nothing cancels into Restore. Every cancel must be listed in the move data, never hidden in logic.
 
 ### Powers
 
@@ -145,7 +145,7 @@ Each fighter has two specials and one super. Every big power has a visible windu
 
 | Fighter | Power | Slot and meter cost | Startup | Effect | How to beat it |
 | --- | --- | --- | --- | --- | --- |
-| Big Orb Guy | Pull | Special 1, free | 16 | Drags the opponent 80 pixels closer, 40 damage | Block or jump |
+| Big Orb Guy | Restore | Special 1, 50 | 45 | Restores 120 health, once a round | Hit Big Orb Guy during the windup |
 | Big Orb Guy | Collapse Beam | Special 2, 50 | 40 | Full-screen beam, 250 damage | Jump, or hit Big Orb Guy during the windup |
 | Big Orb Guy | Event Horizon (domain) | Super, 100 | 30 | For 3 seconds the opponent can move, double jump and block, but cannot attack or dash | Keep blocking and escape throws |
 | Chop Lord | Far Cut | Special 1, free | 16 | Flying slash, 90 damage | Block or jump |

@@ -74,7 +74,7 @@ class Meter(Strict):
 
 class Move(Strict):
     startup: Count
-    active: Count
+    active: Whole  # 0 for Restore, which touches nobody
     recovery: Whole  # 0 for the air attack, which recovers by landing
     damage: Whole
     reach: Whole
@@ -82,17 +82,15 @@ class Move(Strict):
     top: Count
     hit_stun: Whole  # 0 for launches and throws, which knock down instead
     block_stun: Whole
-    push: int  # negative drags toward the attacker
+    push: Whole
     hitstop: Whole
     launch_speed: Annotated[float, Field(ge=0)]
     guard: Literal["any", "crouch", "stand", "none"]
-    cancels: list[
-        Literal["light", "heavy", "low", "launcher", "throw", "pull", "beam", "domain", "jump"]
-    ]
-    repeat_hit_stun: Count | None = None  # if it has already hit in this combo
-    block_push: Whole | None = None
+    cancels: list[Literal["light", "heavy", "low", "launcher", "throw", "beam", "domain", "jump"]]
     meter_cost: Count | None = None
     start_freeze: Count | None = None
+    heal: Count | None = None  # as the windup ends
+    once_per_round: bool = False
 
     @model_validator(mode="after")
     def makes_sense(self):
@@ -110,13 +108,13 @@ class Moves(Strict):
     launcher: Move
     air: Move
     throw: Move
-    pull: Move
+    restore: Move
     beam: Move
     domain: Move
 
     @model_validator(mode="after")
     def hits_do_something(self):
-        for name in ("light", "heavy", "low", "launcher", "air", "pull", "beam"):
+        for name in ("light", "heavy", "low", "launcher", "air", "beam"):
             move = getattr(self, name)
             if (move.hit_stun == 0) != (move.launch_speed > 0):
                 raise ValueError(f"{name} must either stun or launch")

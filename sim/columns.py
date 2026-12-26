@@ -3,7 +3,7 @@
 Change RULES_VERSION whenever a change in sim/ could alter how a fight plays out.
 """
 
-RULES_VERSION = 5
+RULES_VERSION = 6
 TICKS_PER_SECOND = 60
 UNITS_PER_PIXEL = 256
 METER_UNITS = 40  # per point of meter, so 1 per 4 damage and 1 per 5 are both whole
@@ -46,18 +46,17 @@ MATCH_COLUMNS = 13
     PUSH,  # signed total push back, units
     PUSH_TICKS,  # ticks it is spread over
     PUSH_DONE,
-    PULLED,  # 1 if the push drags toward the opponent, so it stops on touching
     COMBO_HITS,  # hits taken since last able to act
     COMBO_DAMAGE,
-    COMBO_MOVES,  # bits: which moves they were
     AIR_HITS,  # the ones taken in the air
+    USED_ONCE,  # bits: once-per-round moves already started this round
     AIR_JUMPS,  # extra jumps used since last on the floor
     BUFFER_BUTTON,  # latest attack or dash press not yet used, or 0
     BUFFER_HELD,  # directions held when it was pressed
     BUFFER_LEFT,  # ticks before it is forgotten
     PREV_INPUT,
-) = range(28)
-FIGHTER_COLUMNS = 28
+) = range(27)
+FIGHTER_COLUMNS = 27
 
 # events[matches, EVENT_SLOTS, EVENT_COLUMNS]: what happened this tick, first slots first
 (E_KIND, E_PLAYER, E_MOVE, E_VALUE, E_X, E_Y) = range(6)
@@ -82,7 +81,8 @@ EVENT_SLOTS = 16  # more than one tick can fill; a test checks this
     EV_DOMAIN_START,
     EV_DOMAIN_END,
     EV_DOMAIN_CLASH,
-) = range(17)
+    EV_HEAL,  # value: health restored
+) = range(18)
 
 # PHASE
 FIGHT, PAUSE, OVER = range(3)
@@ -106,7 +106,7 @@ NOBODY, PLAYER_1, PLAYER_2, DRAW = range(4)
 ) = range(13)
 # MOVE
 NO_MOVE, LIGHT, HEAVY, LOW, LAUNCHER, AIR, THROW = -1, 0, 1, 2, 3, 4, 5
-PULL, BEAM, DOMAIN = 6, 7, 8  # the powers
+RESTORE, BEAM, DOMAIN = 6, 7, 8  # the powers
 MOVE_COUNT = 9
 CANCEL_JUMP = 30  # bit in M_CANCELS; lower bits are move numbers
 # CONTACT
@@ -168,16 +168,16 @@ RULE_COLUMNS = 35
     M_BOTTOM,
     M_TOP,
     M_HIT_STUN,
-    M_REPEAT_STUN,  # hit stun if it has already hit in this combo
     M_BLOCK_STUN,
-    M_PUSH,  # away from the attacker, or toward if negative
-    M_BLOCK_PUSH,
+    M_PUSH,  # away from the attacker
     M_HITSTOP,
     M_LAUNCH,  # upward speed given to a grounded opponent, or 0
     M_GUARD,
     M_CANCELS,  # bits: moves this one may become after a hit
     M_COST,  # in METER_UNITS, spent as the windup starts
     M_START_FREEZE,
+    M_HEAL,  # health given to the user as the windup ends
+    M_ONCE,  # 1 if it can be started only once a round
 ) = range(18)
 MOVE_COLUMNS = 18
 # M_GUARD: how it must be blocked. Throws cannot be.

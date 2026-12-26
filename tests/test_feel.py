@@ -16,18 +16,18 @@ BUTTONS = {
     "heavy": c.IN_HEAVY,
     "launcher": DOWN | c.IN_HEAVY,
     "throw": c.IN_THROW,
-    "pull": c.IN_SPECIAL,
+    "restore": c.IN_SPECIAL,
     "beam": DOWN | c.IN_SPECIAL,
     "domain": c.IN_SUPER,
 }
-POWERS = ["pull", "beam", "domain"]
+POWERS = ["beam", "domain"]
 NUMBERS = {
     "light": c.LIGHT,
     "low": c.LOW,
     "heavy": c.HEAVY,
     "launcher": c.LAUNCHER,
     "throw": c.THROW,
-    "pull": c.PULL,
+    "restore": c.RESTORE,
     "beam": c.BEAM,
     "domain": c.DOMAIN,
 }
@@ -155,7 +155,7 @@ def test_button_priority():
     both = c.IN_SUPER | c.IN_SPECIAL | c.IN_THROW | c.IN_HEAVY | c.IN_LIGHT | c.IN_DASH
     order = [
         (c.IN_SUPER, c.DOMAIN),
-        (c.IN_SPECIAL, c.PULL),
+        (c.IN_SPECIAL, c.RESTORE),
         (c.IN_THROW, c.THROW),
         (c.IN_HEAVY, c.HEAVY),
         (c.IN_LIGHT, c.LIGHT),
@@ -454,7 +454,7 @@ def test_events_are_replaced_each_tick_and_never_fill_the_list():
     print(f"most events in one tick: {most}")
     assert most <= c.EVENT_SLOTS // 2
     rare = {c.EV_THROW_CLASH, c.EV_DOMAIN_CLASH}
-    assert kinds | rare == set(range(1, 17))
+    assert kinds | rare == set(range(1, 18))
 
 
 def test_round_events():

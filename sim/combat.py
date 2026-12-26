@@ -90,7 +90,6 @@ def set_push(f, distance, ticks):
     f[c.PUSH] = distance
     f[c.PUSH_TICKS] = ticks
     f[c.PUSH_DONE] = 0
-    f[c.PULLED] = 0
 
 
 def apply_block(defender, data):
@@ -99,7 +98,15 @@ def apply_block(defender, data):
     defender[c.STUN] = data[c.M_BLOCK_STUN]
     defender[c.MOVE] = c.NO_MOVE
     defender[c.VX] = 0
-    set_push(defender, defender[c.SIDE] * data[c.M_BLOCK_PUSH], data[c.M_BLOCK_STUN])
+    set_push(defender, defender[c.SIDE] * data[c.M_PUSH], data[c.M_BLOCK_STUN])
+
+
+def in_power_windup(f, moves):
+    """Restore and the domain take effect after hits, so they can be stopped one tick longer."""
+    if f[c.STATE] != c.ATTACK or f[c.MOVE] < c.RESTORE:
+        return False
+    startup = moves[f[c.TYPE], f[c.MOVE], c.M_STARTUP]
+    return f[c.STATE_TICK] < startup or (f[c.STATE_TICK] == startup and f[c.MOVE] != c.BEAM)
 
 
 def apply_hit(p, match, attacker, defender, move, moves, rules, events):
@@ -115,11 +122,7 @@ def apply_hit(p, match, attacker, defender, move, moves, rules, events):
         gain_meter(attacker, damage * rules[c.R_METER_DEALT], rules)
     if match[c.DOMAIN_OWNER] != c.PLAYER_1 + 1 - p:
         gain_meter(defender, damage * rules[c.R_METER_TAKEN], rules)
-    if (
-        defender[c.STATE] == c.ATTACK
-        and defender[c.MOVE] >= c.PULL
-        and defender[c.STATE_TICK] < moves[defender[c.TYPE], defender[c.MOVE], c.M_STARTUP]
-    ):
+    if in_power_windup(defender, moves):
         add_fighter_event(events, c.EV_INTERRUPT, 1 - p, defender)
 
     was_airborne = is_airborne(defender)
@@ -127,12 +130,9 @@ def apply_hit(p, match, attacker, defender, move, moves, rules, events):
     defender[c.MOVE] = c.NO_MOVE
     defender[c.VX] = 0
     defender[c.STUN] = 0
-    repeated = (defender[c.COMBO_MOVES] >> move) & 1
-    defender[c.COMBO_MOVES] |= 1 << move
-    stun = data[c.M_REPEAT_STUN] if repeated else data[c.M_HIT_STUN]
+    stun = data[c.M_HIT_STUN]
     push_ticks = stun if stun > 0 else rules[c.R_KNOCK_PUSH_TICKS]
     set_push(defender, defender[c.SIDE] * data[c.M_PUSH], push_ticks)
-    defender[c.PULLED] = 1 if data[c.M_PUSH] < 0 else 0
 
     if defender[c.HEALTH] == 0:
         defender[c.STATE] = c.DEFEATED
@@ -218,3 +218,16 @@ def clash(match, fighter, x, y, rules, moves, events):
         set_push(f, f[c.SIDE] * rules[c.R_CLASH_PUSH], rules[c.R_KNOCK_PUSH_TICKS])
         match[c.FREEZE] = max(match[c.FREEZE], moves[f[c.TYPE], c.THROW, c.M_HITSTOP])
     add_event(events, c.EV_THROW_CLASH, 0, c.THROW, 0, x, y)
+
+
+def finish_heals(fighter, rules, moves, events):
+    """After hits, so a hit on the last tick of the windup still stops it."""
+    for p in range(2):
+        f = fighter[p]
+        if f[c.STATE] != c.ATTACK:
+            continue
+        move = moves[f[c.TYPE], f[c.MOVE]]
+        if move[c.M_HEAL] > 0 and f[c.STATE_TICK] == move[c.M_STARTUP]:
+            healed = min(move[c.M_HEAL], rules[c.R_HEALTH] - f[c.HEALTH])
+            f[c.HEALTH] += healed
+            add_event(events, c.EV_HEAL, p, f[c.MOVE], healed, f[c.X], f[c.Y])

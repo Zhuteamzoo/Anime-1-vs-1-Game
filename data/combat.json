@@ -39,19 +39,19 @@
           "startup": 5, "active": 3, "recovery": 9, "damage": 40, "reach": 26,
           "bottom": 28, "top": 40, "hit_stun": 15, "block_stun": 10, "push": 12,
           "hitstop": 6, "launch_speed": 0, "guard": "any",
-          "cancels": ["low", "heavy", "launcher", "pull", "beam", "domain"]
+          "cancels": ["low", "heavy", "launcher", "beam", "domain"]
         },
         "heavy": {
           "startup": 12, "active": 4, "recovery": 20, "damage": 90, "reach": 36,
           "bottom": 24, "top": 44, "hit_stun": 25, "block_stun": 16, "push": 24,
           "hitstop": 10, "launch_speed": 0, "guard": "any",
-          "cancels": ["launcher", "pull", "beam", "domain"]
+          "cancels": ["launcher", "beam", "domain"]
         },
         "low": {
           "startup": 7, "active": 3, "recovery": 13, "damage": 50, "reach": 30,
           "bottom": 0, "top": 14, "hit_stun": 17, "block_stun": 11, "push": 16,
           "hitstop": 6, "launch_speed": 0, "guard": "crouch",
-          "cancels": ["heavy", "launcher", "pull", "beam", "domain"]
+          "cancels": ["heavy", "launcher", "beam", "domain"]
         },
         "launcher": {
           "startup": 10, "active": 4, "recovery": 26, "damage": 70, "reach": 26,
@@ -71,11 +71,11 @@
           "hitstop": 6, "launch_speed": 0, "guard": "none",
           "cancels": []
         },
-        "pull": {
-          "startup": 16, "active": 6, "recovery": 24, "damage": 40, "reach": 160,
-          "bottom": 10, "top": 40, "hit_stun": 36, "block_stun": 12, "push": -80,
-          "hitstop": 6, "launch_speed": 0, "guard": "any",
-          "repeat_hit_stun": 20, "block_push": 0,
+        "restore": {
+          "startup": 45, "active": 0, "recovery": 15, "damage": 0, "reach": 0,
+          "bottom": 0, "top": 56, "hit_stun": 0, "block_stun": 0, "push": 0,
+          "hitstop": 0, "launch_speed": 0, "guard": "none",
+          "meter_cost": 50, "heal": 120, "once_per_round": true,
           "cancels": []
         },
         "beam": {

@@ -210,3 +210,24 @@ Both were asked for by the user. `RULES_VERSION` is now 5 and the 100 test match
 | Up pressed during a freeze and still held when it ends counts as a new press | Otherwise a double jump pressed as Event Horizon begins would be lost |
 | Being knocked down also gives the double jump back | It is a landing |
 | The camera still never moves up | The highest double jump lifts the feet 127 pixels, and the whole body stays below the health and meter bars |
+
+### Restore replaces Pull (25 December 2026)
+
+Asked for by the user. `RULES_VERSION` is now 6 and the 100 test matches were recorded again. Pull, its drag toward the user, its weaker second hit and its cancels are gone.
+
+Restore: 50 meter, spent as the windup starts. 45-tick windup standing still, then 120 health, never above full, then 15 ticks of recovery. Any hit in the windup stops it. Once per round, used up even if it is stopped. No move cancels into it.
+
+| Decision | Reason |
+| --- | --- |
+| A hit on the tick the heal would happen still stops it | Event Horizon already works this way |
+| It can be started at full health, and then restores nothing | The request did not rule it out |
+| Special pressed just before landing starts it on landing | The normal 6-tick input buffer |
+| It cannot be started while trapped in Event Horizon | It is a power, and powers are already ruled out there |
+| Big Orb Guy no longer has a way to pull the opponent close | The trade-off of the swap. The style in the plan is still "controls space", now through the Beam and Event Horizon only. |
+
+**The full combo search finished and passed for this version**, in 3 minutes 7 seconds with a 5-minute limit. This also covers the double jump and chained dashes, which had not passed with Pull in the game.
+
+- **Strongest combo found: 314 damage**, against an opponent at the wall: jumping air attack, Light, Heavy, Launcher, jumping air attack, Low, Heavy. It was 362 with Pull.
+- **Ceiling: 359.** The limit is 500.
+- **No endless combo.**
+- 96 starting places. As before, the air part is sampled, so a real combo could beat 314, but not 359.

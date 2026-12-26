@@ -54,7 +54,7 @@ def buffered_move(f):
     if button == c.IN_SUPER:
         return c.DOMAIN
     if button == c.IN_SPECIAL:
-        return c.BEAM if down else c.PULL
+        return c.BEAM if down else c.RESTORE
     if button == c.IN_THROW:
         return c.THROW
     if button == c.IN_HEAVY:
@@ -70,6 +70,7 @@ def can_start(f, move, allowed, moves):
         move != c.NO_MOVE
         and (allowed >> move) & 1
         and f[c.METER] >= moves[f[c.TYPE], move, c.M_COST]
+        and not (f[c.USED_ONCE] >> move) & 1
     )
 
 
@@ -101,6 +102,7 @@ def start_attack(p, f, move, moves, events):
     if move != c.AIR:
         f[c.VX] = 0
     f[c.METER] -= moves[f[c.TYPE], move, c.M_COST]
+    f[c.USED_ONCE] |= moves[f[c.TYPE], move, c.M_ONCE] << move  # even if it is interrupted
     clear_buffer(f)
     add_fighter_event(events, c.EV_MOVE, p, f)
 

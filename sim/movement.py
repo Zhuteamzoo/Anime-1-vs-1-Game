@@ -22,7 +22,6 @@ def stand_up(f):
     f[c.VX] = 0
     f[c.COMBO_HITS] = 0
     f[c.COMBO_DAMAGE] = 0
-    f[c.COMBO_MOVES] = 0
     f[c.AIR_HITS] = 0
 
 
@@ -97,22 +96,12 @@ def push_step(f):
     return share if f[c.PUSH] > 0 else -share
 
 
-def limit_pull(f, other, step, rules):
-    """A pull drags its target up to the other fighter, never into or past them."""
-    if f[c.PULLED] == 0 or step == 0:
-        return step
-    room = max(abs(f[c.X] - other[c.X]) - rules[c.R_BODY_WIDTH], 0)
-    if step * f[c.SIDE] > 0:  # they have changed sides since
-        room = 0
-    return min(step, room) if step > 0 else max(step, -room)
-
-
 def apply_push(fighter, rules):
     """Push back. What a wall stops is handed to the other fighter, the other way."""
     low = rules[c.R_BODY_WIDTH] // 2
     high = rules[c.R_STAGE_WIDTH] - low
-    step_0 = limit_pull(fighter[0], fighter[1], push_step(fighter[0]), rules)
-    step_1 = limit_pull(fighter[1], fighter[0], push_step(fighter[1]), rules)
+    step_0 = push_step(fighter[0])
+    step_1 = push_step(fighter[1])
     wanted_0 = fighter[0, c.X] + step_0
     wanted_1 = fighter[1, c.X] + step_1
     blocked_0 = wanted_0 - min(max(wanted_0, low), high) if step_0 != 0 else 0

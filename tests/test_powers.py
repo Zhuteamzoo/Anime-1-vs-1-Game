@@ -1,4 +1,4 @@
-"""Pull, the beam and the domain."""
+"""Restore, the beam and the domain."""
 
 import pytest
 from helpers import MOVES_0, RULES, UNIT, Duel
@@ -6,7 +6,7 @@ from helpers import MOVES_0, RULES, UNIT, Duel
 from sim import columns as c
 
 LEFT, RIGHT, UP, DOWN = c.IN_LEFT, c.IN_RIGHT, c.IN_UP, c.IN_DOWN
-PULL, BEAM, DOMAIN = c.IN_SPECIAL, DOWN | c.IN_SPECIAL, c.IN_SUPER
+RESTORE, BEAM, DOMAIN = c.IN_SPECIAL, DOWN | c.IN_SPECIAL, c.IN_SUPER
 FULL = int(RULES[c.R_METER_MAX])
 HALF = FULL // 2
 
@@ -17,10 +17,6 @@ def ready(gap=100, meter=FULL, other_meter=0):
     return duel
 
 
-def distance(duel):
-    return (duel.b[c.X] - duel.a[c.X]) / UNIT
-
-
 def start_domain(gap=100):
     duel = ready(gap)
     duel.tick(DOMAIN)
@@ -28,109 +24,98 @@ def start_domain(gap=100):
     return duel
 
 
-# Pull
+# Restore
 
 
-def test_pull_drags_80_pixels_and_costs_nothing():
-    duel = ready(gap=150, meter=0)
-    duel.tick(PULL)
-    event = duel.until(c.EV_HIT)
-    assert (event[c.E_MOVE], event[c.E_VALUE]) == (c.PULL, 40)
-    assert duel.a[c.STATE_TICK] == 16
-    assert duel.thaw() == 6
-    duel.tick(count=40)
-    assert distance(duel) == 70
-    assert duel.a[c.METER] > 0  # it is free, so it earns meter
-
-
-def test_pull_stops_on_touching_and_does_not_shove_the_user():
-    duel = ready(gap=60)
-    start = duel.a[c.X]
-    duel.tick(PULL)
-    duel.until(c.EV_HIT)
-    duel.tick(count=60)
-    assert distance(duel) == 28
-    assert duel.a[c.X] == start
-
-
-@pytest.mark.parametrize("guard", [RIGHT, RIGHT | DOWN])
-def test_blocked_pull_does_not_drag(guard):
-    duel = ready(gap=100)
-    duel.tick(PULL)
-    duel.tick(count=14)
-    duel.tick(0, guard)
-    before = duel.b[c.X]
-    duel.until(c.EV_BLOCK, 0, guard)
-    walked = duel.b[c.X] - before
-    before += walked
-    duel.tick(count=14)  # 3 frozen, then 11 of the 12 stunned
-    assert duel.b[c.X] == before and duel.b[c.HEALTH] == 1000
-
-
-def test_pull_reach():
-    for gap, hits in ((28 + 159, True), (28 + 160, False)):
-        duel = ready(gap)
-        duel.tick(PULL)
-        duel.tick(count=50)
-        assert (duel.b[c.HEALTH] < 1000) == hits
-
-
-@pytest.mark.parametrize(("power", "gap"), [(PULL, 100), (BEAM, 200)])
-def test_pull_and_beam_can_be_jumped(power, gap):
+def charging(gap=300, health=500, ticks=0):
     duel = ready(gap)
-    duel.tick(power)
-    duel.tick(count=7 if power == PULL else 30)
+    duel.a[c.HEALTH] = health
+    duel.tick(RESTORE)
+    duel.tick(count=ticks)
+    return duel
+
+
+def test_restore_costs_half_and_heals_120_after_45_ticks_then_recovers_for_15():
+    duel = charging()
+    start = duel.a[c.X]
+    assert duel.a[c.MOVE] == c.RESTORE and duel.a[c.METER] == FULL - HALF
+    for _ in range(44):
+        duel.tick(LEFT | UP | c.IN_LIGHT)  # nothing gets out of it
+        assert duel.a[c.HEALTH] == 500
+    duel.tick()
+    assert duel.a[c.HEALTH] == 620
+    assert duel.log[-1][:4] == (c.EV_HEAL, 0, c.RESTORE, 120)
+    duel.a[c.BUFFER_BUTTON] = 0
+    for _ in range(14):
+        duel.tick(RIGHT)
+        assert duel.a[c.STATE] == c.ATTACK
+    assert duel.a[c.X] == start
+    duel.tick()
+    assert duel.a[c.STATE] == c.IDLE
+    assert duel.a[c.HEALTH] == 620 and duel.count(c.EV_HEAL) == 1
+
+
+@pytest.mark.parametrize(("health", "after"), [(880, 1000), (950, 1000), (1000, 1000)])
+def test_restore_never_goes_above_full(health, after):
+    duel = charging(health=health)
+    assert duel.until(c.EV_HEAL)[c.E_VALUE] == after - health
+    assert duel.a[c.HEALTH] == after
+
+
+@pytest.mark.parametrize("button", [c.IN_LIGHT, c.IN_THROW])
+@pytest.mark.parametrize("last_tick", [False, True])
+def test_any_hit_stops_restore_and_it_counts_as_used(button, last_tick):
+    startup = 5 if button == c.IN_LIGHT else 6
+    duel = charging(gap=34, ticks=45 - startup - 1 if last_tick else 5)
+    duel.tick(0, button)
+    duel.until(c.EV_INTERRUPT)
+    if last_tick:
+        assert duel.count(c.EV_MOVE) == 2
+    assert duel.a[c.HEALTH] == 500 - (40 if button == c.IN_LIGHT else 100)
+    duel.a[c.METER] = FULL
+    duel.tick(count=90)
+    duel.tick(RESTORE)
+    duel.tick(count=70)
+    assert duel.count(c.EV_HEAL) == 0 and duel.a[c.METER] == FULL
+
+
+def test_restore_works_once_a_round_and_again_in_the_next():
+    duel = charging(ticks=70)
+    duel.a[c.METER] = FULL
+    duel.tick(RESTORE)
+    duel.tick(count=70)
+    assert duel.count(c.EV_HEAL) == 1 and duel.a[c.METER] == FULL
+    duel.m[c.TIMER] = 1
+    duel.tick(count=2 + int(RULES[c.R_INTERMISSION]))
+    assert duel.m[c.ROUND] == 2
+    duel.tick(RESTORE)
+    duel.until(c.EV_HEAL)
+
+
+def test_each_player_has_their_own_restore():
+    duel = ready(gap=300, other_meter=FULL)
+    duel.a[c.HEALTH] = duel.b[c.HEALTH] = 500
+    duel.tick(RESTORE, RESTORE)
+    duel.tick(count=45)
+    assert duel.a[c.HEALTH] == duel.b[c.HEALTH] == 620
+
+
+def test_restore_cannot_start_in_the_air():
+    duel = ready(gap=300)
+    duel.tick(UP)
+    duel.tick(count=5)
+    duel.tick(RESTORE)
+    duel.tick(count=50)
+    assert duel.count(c.EV_MOVE) == 0
+
+
+def test_beam_can_be_jumped():
+    duel = ready(gap=200)
+    duel.tick(BEAM)
+    duel.tick(count=30)
     duel.tick(0, UP)
     duel.tick(count=80)
     assert duel.b[c.HEALTH] == 1000
-
-
-def free_ticks_after_pull(earlier_pulls):
-    """How many ticks after the user the opponent recovers. Negative is sooner."""
-    duel = ready(gap=60)
-    duel.b[c.STATE], duel.b[c.STUN] = c.HIT_STUN, 60
-    if earlier_pulls:
-        duel.b[c.COMBO_HITS], duel.b[c.COMBO_MOVES] = 1, 1 << c.PULL
-    duel.tick(PULL)
-    duel.until(c.EV_HIT)
-    duel.thaw()
-    free = [None, None]
-    for tick in range(80):
-        duel.tick()
-        for i, f in enumerate((duel.a, duel.b)):
-            if free[i] is None and f[c.STATE] == c.IDLE:
-                free[i] = tick
-    return free[1] - free[0]
-
-
-def test_first_pull_sets_up_a_hit_and_a_second_one_ends_the_combo():
-    assert free_ticks_after_pull(0) == 7  # Light needs 5
-    assert free_ticks_after_pull(1) == -9
-
-
-def test_second_pull_in_a_real_combo_connects_but_nothing_can_follow():
-    duel = ready(gap=60)
-    buttons = [PULL, c.IN_LIGHT, c.IN_HEAVY, PULL]
-    for i, button in enumerate(buttons):
-        while button == c.IN_LIGHT and duel.a[c.STATE] == c.ATTACK:
-            duel.tick()
-        duel.tick(button)
-        duel.until(c.EV_HIT)
-        assert duel.b[c.COMBO_HITS] == i + 1
-    assert duel.b[c.STUN] == 20
-    hits = duel.count(c.EV_HIT)
-    for i in range(80):  # keep trying; player 2 blocks as soon as possible
-        duel.tick(c.IN_LIGHT if i % 2 else 0, RIGHT)
-    assert duel.count(c.EV_HIT) == hits
-
-
-def test_pull_works_again_at_full_strength_in_the_next_combo():
-    duel = ready(gap=60)
-    for _ in range(2):
-        duel.tick(PULL)
-        duel.until(c.EV_HIT)
-        assert duel.b[c.STUN] == 36
-        duel.tick(count=80)
 
 
 # Collapse Beam
@@ -157,7 +142,7 @@ def test_beam_can_be_blocked():
     assert duel.b[c.HEALTH] == 1000
 
 
-@pytest.mark.parametrize(("power", "cost"), [(BEAM, HALF), (DOMAIN, FULL)])
+@pytest.mark.parametrize(("power", "cost"), [(RESTORE, HALF), (BEAM, HALF), (DOMAIN, FULL)])
 def test_without_enough_meter_nothing_happens(power, cost):
     duel = ready(meter=cost - 1)
     duel.tick(power)
@@ -198,7 +183,7 @@ def test_domain_starts_with_a_30_tick_freeze_then_a_30_tick_windup():
 
 @pytest.mark.parametrize(
     "buttons",
-    [c.IN_LIGHT, DOWN | c.IN_LIGHT, c.IN_HEAVY, c.IN_THROW, c.IN_DASH, PULL, BEAM, DOMAIN],
+    [c.IN_LIGHT, DOWN | c.IN_LIGHT, c.IN_HEAVY, c.IN_THROW, c.IN_DASH, RESTORE, BEAM, DOMAIN],
 )
 def test_the_opponent_cannot_start_anything_for_exactly_180_ticks(buttons):
     duel = start_domain()

@@ -23,11 +23,15 @@ def verify(paths: list[Path]) -> dict:
         "with_double_fall": 0,
         "with_domain": 0,
         "with_double_jump": 0,
+        "with_restore": 0,
     }
     hit_names = {
-        number: f"with_{name}_hit" for name, number in MOVE_NUMBERS.items() if number != c.DOMAIN
+        number: f"with_{name}_hit"
+        for name, number in MOVE_NUMBERS.items()
+        if number < c.RESTORE or number == c.BEAM
     }
     result |= dict.fromkeys(hit_names.values(), 0)
+    restore_startup = config["fighters"][0]["moves"]["restore"]["startup"]
     for path in paths:
         seen = set()
 
@@ -39,6 +43,8 @@ def verify(paths: list[Path]) -> dict:
             if fighter[0, :, c.AIR_JUMPS].any():
                 seen.add("with_double_jump")
             for f in fighter[0]:
+                if f[c.MOVE] == c.RESTORE and f[c.STATE_TICK] == restore_startup:
+                    seen.add("with_restore")
                 if f[c.CONTACT] == c.TOUCHED_HIT and f[c.MOVE] != c.NO_MOVE:
                     seen.add(hit_names[int(f[c.MOVE])])
             if match[0, c.DOMAIN_OWNER] != c.NOBODY:

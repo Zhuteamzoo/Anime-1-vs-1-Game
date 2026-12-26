@@ -147,7 +147,7 @@ Each fighter has two specials and one super. Every big power has a visible windu
 | Fighter | Power | Slot and meter cost | Startup | Effect | How to beat it |
 | --- | --- | --- | --- | --- | --- |
 | Big Orb Guy | Restore | Special 1, 50 | 45 | Restores 120 health, once a round | Hit Big Orb Guy during the windup |
-| Big Orb Guy | Collapse Beam | Special 2, 50 | 40 | Full-screen beam, 250 damage | Jump, or hit Big Orb Guy during the windup |
+| Big Orb Guy | Collapse Beam | Special 2, 50 | 50 | Full-screen beam, 280 damage | Jump, or hit Big Orb Guy during the windup |
 | Big Orb Guy | Event Horizon (domain) | Super, 100 | 30 | For 3 seconds the opponent can move, double jump and block, but cannot attack or dash | Keep blocking and escape throws |
 | Chop Lord | Far Cut | Special 1, free | 16 | Flying slash, 90 damage | Block or jump |
 | Chop Lord | Cross Cut | Special 2, free | 8 | Close double slash, 100 damage | Block, then punish |

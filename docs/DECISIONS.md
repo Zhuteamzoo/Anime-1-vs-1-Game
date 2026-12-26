@@ -311,3 +311,10 @@ The user found the powers too weak and asked for each to be redone. Drawing only
 | A beam that hits ends as a small black hole on the opponent, for half a second | The user asked for it. It is only a picture. A blocked or missed beam has none. |
 | The stage darkens for the beam, and the sky flashes as it fires | It stands out more, and both stay behind the fighters. Reduced flashes removes the sky flash. |
 | A beam that ends the round finishes by itself | The rules stop with the round, which left the beam on screen |
+
+The user then asked for a slightly slower charge and slightly more damage. This part does change the rules: `RULES_VERSION` is now 9 and the 100 test matches were recorded again. The full combo search was not run.
+
+| Decision | Reason |
+| --- | --- |
+| Collapse Beam's windup is 50 ticks, up from 40 | More time to see it, and to jump or interrupt it |
+| It deals 280 damage, up from 250 | A bigger reward for the longer risk. After a hit, the shooter still never recovers before the opponent does. |

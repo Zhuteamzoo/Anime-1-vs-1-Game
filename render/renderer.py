@@ -181,7 +181,7 @@ class Renderer:
         rows = []
         tick = int(self.seconds * c.TICKS_PER_SECOND)
         for p in range(2):
-            for move, length in ((c.BEAM, 52), (c.RESTORE, 45)):
+            for move, length in ((c.BEAM, 62), (c.RESTORE, 45)):
                 f = shown[p].copy()
                 f[c.STATE], f[c.MOVE], f[c.STATE_TICK] = c.ATTACK, move, (tick + p * 12) % length
                 rows.append((p, f))

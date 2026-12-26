@@ -121,17 +121,17 @@ def test_beam_can_be_jumped():
 # Collapse Beam
 
 
-def test_beam_crosses_the_screen_for_250_and_costs_50():
+def test_beam_crosses_the_screen_for_280_and_costs_50():
     duel = ready(gap=440)
     duel.tick(BEAM)
     assert duel.a[c.METER] == FULL - HALF
     event = duel.until(c.EV_HIT)
-    assert (event[c.E_MOVE], event[c.E_VALUE]) == (c.BEAM, 250)
+    assert (event[c.E_MOVE], event[c.E_VALUE]) == (c.BEAM, 280)
     assert duel.thaw() == 16
     duel.tick(count=60)
     assert duel.count(c.EV_HIT) == 1
     assert duel.a[c.METER] == FULL - HALF  # it earns its user nothing
-    assert duel.b[c.METER] == 250 * RULES[c.R_METER_TAKEN]
+    assert duel.b[c.METER] == 280 * RULES[c.R_METER_TAKEN]
 
 
 def test_beam_can_be_blocked():

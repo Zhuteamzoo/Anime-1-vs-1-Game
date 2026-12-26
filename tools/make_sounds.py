@@ -126,7 +126,7 @@ def sounds() -> dict[str, tuple[np.ndarray, float]]:
         ),
         0.5,
     )
-    # The windups last 45, 40 and 90 + 30 ticks, so these do too.
+    # The windups last 45, 50 and 90 + 30 ticks, so these do too.
     s["restore_charge"] = (
         mix(
             (swell(tone(0.75, 220, 440), 0.8), 0.6),
@@ -145,16 +145,16 @@ def sounds() -> dict[str, tuple[np.ndarray, float]]:
     )
     s["beam_charge"] = (
         mix(
-            (swell(tone(0.66, 110, 880, "saw"), 1.6), 0.35),
-            (swell(noise(0.66, 500, 5000), 2.2), 0.5),
-            (swell(tone(0.66, 55, 110), 1.0), 0.6),
+            (swell(tone(0.83, 110, 880, "saw"), 1.6), 0.35),
+            (swell(noise(0.83, 500, 5000), 2.2), 0.5),
+            (swell(tone(0.83, 55, 110), 1.0), 0.6),
         ),
         0.45,
     )
     # A brief hush as the orbs become one, just before it bursts.
     beam, loudest = s["beam_charge"]
-    t = clock(0.66)
-    s["beam_charge"] = beam * np.where((t > 0.45) & (t < 0.56), 0.04, 1.0), loudest
+    t = clock(0.83)
+    s["beam_charge"] = beam * np.where((t > 0.57) & (t < 0.70), 0.04, 1.0), loudest
     s["beam_fire"] = (
         mix(
             (fade(noise(0.9, 60, 5200), 0.002, 4.5), 1.0),

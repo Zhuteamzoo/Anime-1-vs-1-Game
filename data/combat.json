@@ -80,7 +80,7 @@
           "cancels": []
         },
         "beam": {
-          "startup": 40, "active": 12, "recovery": 30, "damage": 250, "reach": 440,
+          "startup": 50, "active": 12, "recovery": 30, "damage": 280, "reach": 440,
           "bottom": 16, "top": 44, "hit_stun": 30, "block_stun": 24, "push": 40,
           "hitstop": 16, "launch_speed": 0, "guard": "any",
           "meter_cost": 50,

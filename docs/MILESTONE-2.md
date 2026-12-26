@@ -42,7 +42,7 @@ Timings are in ticks and distances in pixels. The plan already sets damage and t
 | Power | Startup | Active | Recovery | Damage | Meter cost |
 | --- | --- | --- | --- | --- | --- |
 | Restore | 45 | None | 15 | None, heals 120 | 50 |
-| Collapse Beam | 40 | 12 | 30 | 250, one hit | 50 |
+| Collapse Beam | 50 | 12 | 30 | 280, one hit | 50 |
 | Event Horizon | 30 | 1 | 10 | 0 | 100 |
 
 ## Rules

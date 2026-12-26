@@ -3,7 +3,7 @@
 Change RULES_VERSION whenever a change in sim/ could alter how a fight plays out.
 """
 
-RULES_VERSION = 8
+RULES_VERSION = 9
 TICKS_PER_SECOND = 60
 UNITS_PER_PIXEL = 256
 METER_UNITS = 40  # per point of meter, so 1 per 4 damage and 1 per 5 are both whole

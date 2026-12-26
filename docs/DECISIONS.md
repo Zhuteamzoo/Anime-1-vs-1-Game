@@ -356,3 +356,17 @@ The step that collects window and keyboard events caused the worst frame in both
 | Milestone 2 can pass without the full combo search. It is run only if the user asks. | The user decided this is a casual game and does not need it |
 
 What this leaves unchecked: the search last passed at `f2bc655` (strongest combo 314, ceiling 359). Since then the air dash was added and Collapse Beam went from 250 to 280 damage, so nothing has confirmed that every combo stays under half of health. The search tool stays in the project.
+
+## Where we are and what's next (25 December 2026)
+
+**Now:** milestone 2, stage 3 is built. Big Orb Guy has his art, aura, three powers, hit effects, sounds and comfort settings. The normal tests pass, the 100 recorded matches replay exactly, and the packaged app passed the 60-second windowed benchmark on its third run, after two misses.
+
+**Still to do for milestone 2:**
+
+1. The user plays the finished stage 3, including the new Restore and the sounds, and approves it.
+2. The same 60-second benchmark in full screen. The milestone asks for both, and only the windowed one has been run with these effects. Ask before starting.
+3. Five other people play it. Record how many say hits feel good. None recorded so far.
+
+**Known issue:** collecting window and keyboard events is sometimes slow (24.5 ms once, 5.7 ms once). Left alone unless a stutter is noticed.
+
+**Next:** milestone 3, a second fighter (Chop Lord) and four scripted bots. Do not start it until milestone 2 passes and the user agrees.

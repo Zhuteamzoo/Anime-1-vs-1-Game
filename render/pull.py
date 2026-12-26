@@ -26,6 +26,7 @@ class Pull:
         self.color[STARS:] = DEBRIS_COLORS[self.rng.integers(0, len(DEBRIS_COLORS), DEBRIS)]
         self.size[:STARS] = self.rng.choice([1, 1, 1, 2], STARS)
         self.size[STARS:] = self.rng.choice([1, 2, 2, 3, 4], DEBRIS)
+        self.far = np.zeros(COUNT)  # from the hole, as of the last update
         self.camera = 0
 
     def clear(self) -> None:
@@ -45,32 +46,37 @@ class Pull:
     def update(self, seconds: float, camera: int, on: bool) -> None:
         """on while the domain lasts. Afterward what is left rushes in and is not replaced."""
         if on:
-            self._spawn(np.flatnonzero(~self.alive))
+            gone = np.flatnonzero(~self.alive)
+            if len(gone):
+                self._spawn(gone)
         if not self.alive.any():
             self.camera = camera
             return
         self.position[STARS:, 0] -= camera - self.camera  # the floor moves with the stage
         self.camera = camera
         self.age += seconds
-        moving = self.alive & (self.age > 0)
-        away = self.position[moving] - HOLE
-        far = np.maximum(np.hypot(away[:, 0], away[:, 1]), 1.0)[:, None]
-        inward = -away / far
-        sideways = np.stack([-inward[:, 1], inward[:, 0]], axis=1)
+        moving = np.flatnonzero(self.alive & (self.age > 0))
+        x, y = (self.position[moving] - HOLE).T
+        far = np.maximum(np.hypot(x, y), 1.0)
+        in_x, in_y = -x / far, -y / far
         speed = 16.0 + 3200.0 / far  # slow far off, quicker near the hole
-        speed *= np.minimum(0.25 + self.age[moving], 1.0)[:, None]  # it takes a moment to lift
-        step = (inward + sideways * np.minimum(50.0 / far, 0.8)) * speed
-        step *= seconds * (1.0 if on else COLLAPSE)
-        length = np.maximum(np.hypot(step[:, 0], step[:, 1]), 1e-6)[:, None]
-        self.position[moving] += step * np.minimum(far / length, 1.0)  # never past the hole
+        speed *= np.minimum(0.25 + self.age[moving], 1.0)  # it takes a moment to lift
+        sideways = np.minimum(50.0 / far, 0.8)
+        hurry = seconds * (1.0 if on else COLLAPSE)
+        step_x = (in_x - in_y * sideways) * speed * hurry
+        step_y = (in_y + in_x * sideways) * speed * hurry
+        length = np.maximum(np.hypot(step_x, step_y), 1e-6)
+        share = np.minimum(far / length, 1.0)  # never past the hole
+        self.position[moving, 0] += step_x * share
+        self.position[moving, 1] += step_y * share
         away = self.position - HOLE
-        self.alive &= np.hypot(away[:, 0], away[:, 1]) > (SWALLOWED if on else 12.0)
+        self.far = np.hypot(away[:, 0], away[:, 1])
+        self.alive &= self.far > (SWALLOWED if on else 12.0)
 
     def vertices(self) -> np.ndarray:
         """x, y, size, red, green, blue and opacity for each one showing."""
         shown = np.flatnonzero(self.alive & (self.age > 0))
-        away = self.position[shown] - HOLE
-        near = np.clip((np.hypot(away[:, 0], away[:, 1]) - SWALLOWED) / 50.0, 0.25, 1.0)
+        near = np.clip((self.far[shown] - SWALLOWED) / 50.0, 0.25, 1.0)
         rows = np.empty((len(shown), 7), dtype=np.float32)
         rows[:, :2] = self.position[shown]
         rows[:, 2] = np.maximum(np.round(self.size[shown] * (0.4 + 0.6 * near)), 1.0)

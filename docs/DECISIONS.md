@@ -325,3 +325,16 @@ The user then asked for a slightly slower charge and slightly more damage. This 
 | --- | --- |
 | The ball and the beam's orbs are shaded as glowing spheres | The old shading split them into two halves, which looked too much like a well-known ball from another game |
 | Motes rise behind the fighters | In front, they covered his face |
+
+### Frame time with every effect on
+
+The first 60-second benchmark of the packaged app missed the 12 ms limit: 3 of 3,600 frames went over, average 6.6 ms, worst 12.8 ms. The time went on many small pieces of Python work for each frame, not on the graphics card.
+
+| Decision | Reason |
+| --- | --- |
+| Balls and their trails are drawn together in one call | Each was its own call, about 24 quads a frame |
+| The streak and dust updates do less repeated work | They were the two dearest particle updates |
+
+Nothing looks different: 2,973 frames, covering every power, reduced flashes and stress mode, were identical pixel for pixel before and after.
+
+The second benchmark, with these changes, also missed: 1 of 3,599 frames went over. The average was 5.5 ms, 99% of frames took 7.4 ms or less, and the worst took 29.1 ms. In that frame, 24.5 ms went on collecting window and keyboard events from macOS, and 4.6 ms on drawing and the graphics card. What held it up is not known. No effects were cut, and the frame time check is still open.

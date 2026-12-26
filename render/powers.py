@@ -3,6 +3,7 @@
 import math
 
 import moderngl
+import numpy as np
 
 from render.effects import (
     BLUE,
@@ -22,6 +23,8 @@ from sim import columns as c
 from sim.combat import hitbox
 
 CALM_WHITE = 0.42  # stands in for pure white with reduced flashes
+MOST_BALLS = 64  # in one go
+BALL_FIELDS = ("in_rect", "in_radius", "in_color", "in_alpha", "in_time")
 ORBS = (GREEN, BLUE, RED)
 
 
@@ -33,16 +36,25 @@ class Powers:
         )
         self.domain.program["u_floor"] = FLOOR_Y
         self.batches = {}
-        for name in ("ball", "nova", "beam", "ring"):
+        self.last: dict[tuple[str, str], object] = {}  # what each batch was last told
+        ball = ctx.program(shaders["ball.vert"], shaders["ball.frag"])
+        ball["u_target"] = size
+        self.waiting: list[tuple[float, ...]] = []  # balls to draw together
+        self.ball_buffer = ctx.buffer(reserve=MOST_BALLS * 40, dynamic=True)
+        layout = (self.ball_buffer, "4f 1f 3f 1f 1f/i", *BALL_FIELDS)
+        self.balls = ctx.vertex_array(ball, [layout])
+        for name in ("nova", "beam", "ring"):
             program = ctx.program(shaders["sprite.vert"], shaders[f"{name}.frag"])
             program["u_target"] = size
             self.batches[name] = ctx.vertex_array(program, [])
 
     def _quad(self, name: str, rect, **values) -> None:
+        self.flush()
         batch = self.batches[name]
         batch.program["u_rect"] = rect
         for key, value in values.items():
-            batch.program[f"u_{key}"] = value
+            if self.last.get((name, key)) != value:
+                batch.program[f"u_{key}"] = self.last[name, key] = value
         batch.render(moderngl.TRIANGLE_STRIP, vertices=4)
 
     def draw_domain(self, effects, feet, camera: int, seconds: float, calm: bool) -> None:
@@ -156,7 +168,17 @@ class Powers:
     def ball(self, x: float, y: float, radius: float, color, alpha: float, seconds: float) -> None:
         reach = math.ceil(radius * 2) + 1
         rect = (round(x) - reach, round(y) - reach, 2 * reach, 2 * reach)
-        self._quad("ball", rect, radius=max(radius, 1.0), color=color, alpha=alpha, time=seconds)
+        self.waiting.append((*rect, max(radius, 1.0), *color, alpha, seconds))
+        if len(self.waiting) == MOST_BALLS:
+            self.flush()
+
+    def flush(self) -> None:
+        """Draw the waiting balls, in order. Call before drawing anything over them."""
+        if self.waiting:
+            self.ball_buffer.orphan()
+            self.ball_buffer.write(np.array(self.waiting, dtype=np.float32))
+            self.balls.render(moderngl.TRIANGLE_STRIP, vertices=4, instances=len(self.waiting))
+            self.waiting.clear()
 
 
 def star_rects(stars, camera: int):

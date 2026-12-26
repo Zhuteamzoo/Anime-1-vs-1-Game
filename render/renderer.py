@@ -165,6 +165,7 @@ class Renderer:
         self._draw_mood(calm)
         for p, f in casting:
             self.powers.draw_beam(p, f, effects, rules, moves, self.seconds, calm)
+        self.powers.flush()
         goals = effects.goals(shown)
         for p in range(2):
             self.powers.draw_collapse(p, *goals[2 + p], effects, self.seconds, calm, False)
@@ -179,6 +180,7 @@ class Renderer:
             self.powers.draw_collapse(p, *goals[2 + p], effects, self.seconds, calm, True)
         for p, f in casting:
             self.powers.draw_restore(f, *places[p][1:], moves, self.seconds)
+        self.powers.flush()
         self._draw_rects(outline_rects(shown, rules, moves, camera, self.show_boxes), GAME_SIZE)
         self._draw_rects(star_rects(effects.stars, camera), GAME_SIZE)
         self._draw_particles(camera)

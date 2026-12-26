@@ -23,7 +23,7 @@ class Inflow:
         self.speed = np.zeros(COUNT, dtype=np.float32)
         self.age = np.zeros(COUNT, dtype=np.float32)
         self.color = COLORS[self.rng.integers(0, len(COLORS), COUNT)]
-        self.owed = np.zeros(GOALS)
+        self.owed = [0.0] * GOALS
 
     def clear(self) -> None:
         self.far[:] = 0
@@ -31,17 +31,23 @@ class Inflow:
     def update(self, seconds: float, rates, rush: bool = False) -> None:
         """rates is how many new streaks a second each goal draws in. rush empties
         the air at once, for the hush before the beam."""
-        used = self.far > 0
-        self.age[used] += seconds
-        self.speed[used] += (16000.0 if rush else 520.0) * seconds
-        # Those around the red ball circle it much more than they fall.
-        swirl = np.where(self.goal[used] >= BALLS, 7.0, 2.6)
-        self.turn[used] += swirl * seconds * np.minimum(40.0 / self.far[used], 2.0)
-        self.far[used] = np.maximum(self.far[used] - self.speed[used] * seconds, 0.0)
+        used = np.flatnonzero(self.far > 0)
+        if len(used):
+            far = self.far[used]
+            speed = self.speed[used] + np.float32((16000.0 if rush else 520.0) * seconds)
+            # Those around the red ball circle it much more than they fall.
+            swirl = np.where(self.goal[used] >= BALLS, 7.0, 2.6)
+            self.turn[used] += swirl * seconds * np.minimum(40.0 / far, 2.0)
+            self.age[used] += seconds
+            self.speed[used] = speed
+            self.far[used] = np.maximum(far - speed * seconds, 0.0)
         for goal, rate in enumerate(rates):
             self.owed[goal] = self.owed[goal] + rate * seconds if rate else 0.0
-            new = np.flatnonzero(self.far <= 0)[: int(self.owed[goal])]
-            self.owed[goal] -= int(self.owed[goal])
+            due = int(self.owed[goal])
+            if not due:
+                continue
+            self.owed[goal] -= due
+            new = np.flatnonzero(self.far <= 0)[:due]
             self.goal[new] = goal
             self.far[new] = self.rng.uniform(45, 105, len(new))
             self.turn[new] = self.rng.uniform(0, 2 * np.pi, len(new))
@@ -56,14 +62,17 @@ class Inflow:
     def vertices(self, goals) -> np.ndarray:
         """goals is the (x, y) of each goal on screen."""
         used = np.flatnonzero(self.far > 0)
-        middle = np.asarray(goals, dtype=np.float32)[self.goal[used]]
         rows = np.empty((TRAIL, len(used), 7), dtype=np.float32)
-        for i in range(TRAIL):
-            far = self.far[used] + i * np.maximum(self.speed[used] * 0.012, 1.0)
-            turn = self.turn[used] - np.where(self.goal[used] >= BALLS, 0.11, 0.03) * i
-            rows[i, :, 0] = middle[:, 0] + far * np.cos(turn)
-            rows[i, :, 1] = middle[:, 1] + far * np.sin(turn) * 0.8
-            rows[i, :, 2] = np.where(self.goal[used] >= BALLS, 3.0 - i, 2.0 if i == 0 else 1.0)
-            rows[i, :, 3:6] = self.color[used]
-            rows[i, :, 6] = np.minimum(self.age[used] * 8.0, 1.0) * (1.0 - 0.28 * i)
+        if not len(used):
+            return rows.reshape(-1, 7)
+        goal, back = self.goal[used], np.arange(TRAIL, dtype=np.float32)[:, None]
+        middle = np.asarray(goals, dtype=np.float32)[goal]
+        red = goal >= BALLS
+        far = self.far[used] + back * np.maximum(self.speed[used] * 0.012, 1.0)
+        turn = self.turn[used] - np.where(red, 0.11, 0.03) * back
+        rows[:, :, 0] = middle[:, 0] + far * np.cos(turn)
+        rows[:, :, 1] = middle[:, 1] + far * np.sin(turn) * 0.8
+        rows[:, :, 2] = np.where(red, 3.0 - back, np.where(back == 0, 2.0, 1.0))
+        rows[:, :, 3:6] = self.color[used]
+        rows[:, :, 6] = np.minimum(self.age[used] * 8.0, 1.0) * (1.0 - 0.28 * back)
         return rows.reshape(-1, 7)

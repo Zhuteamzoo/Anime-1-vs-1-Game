@@ -4,6 +4,22 @@ import numpy as np
 
 from sim import columns as c
 
+MOVE_NUMBERS = {
+    "light": c.LIGHT,
+    "heavy": c.HEAVY,
+    "low": c.LOW,
+    "launcher": c.LAUNCHER,
+    "air": c.AIR,
+    "throw": c.THROW,
+}
+CANCEL_BITS = MOVE_NUMBERS | {"jump": c.CANCEL_JUMP}
+GUARDS = {
+    "any": c.GUARD_ANY,
+    "crouch": c.GUARD_CROUCH,
+    "stand": c.GUARD_STAND,
+    "none": c.GUARD_NONE,
+}
+
 
 def to_units(pixels: float) -> int:
     units = pixels * c.UNITS_PER_PIXEL
@@ -12,10 +28,17 @@ def to_units(pixels: float) -> int:
     return int(units)
 
 
-def build(config: dict) -> tuple[np.ndarray, np.ndarray]:
-    """Return (rules, moves). Lengths become units; speeds become units per tick."""
+def meter_per_damage(damage_per_point: int) -> int:
+    units, left_over = divmod(c.METER_UNITS, damage_per_point)
+    if left_over:
+        raise ValueError(f"{damage_per_point} damage per point does not divide METER_UNITS")
+    return units
+
+
+def build_rules(config: dict) -> np.ndarray:
     stage, match = config["stage"], config["match"]
     movement, body = config["movement"], config["body"]
+    combo, knockdown, meter = config["combo"], config["knockdown"], config["meter"]
 
     rules = np.zeros(c.RULE_COLUMNS, dtype=np.int64)
     rules[c.R_STAGE_WIDTH] = to_units(stage["width"])
@@ -33,22 +56,45 @@ def build(config: dict) -> tuple[np.ndarray, np.ndarray]:
     rules[c.R_JUMP_SPEED] = to_units(movement["jump_speed"])
     rules[c.R_GRAVITY] = movement["gravity_units"]
     rules[c.R_JUMP_SIDEWAYS] = to_units(movement["jump_sideways"])
+    rules[c.R_LANDING_TICKS] = movement["landing_ticks"]
     rules[c.R_BODY_WIDTH] = to_units(body["width"])
     rules[c.R_STAND_HEIGHT] = to_units(body["stand_height"])
     rules[c.R_CROUCH_HEIGHT] = to_units(body["crouch_height"])
+    rules[c.R_BUFFER] = config["input_buffer_ticks"]
+    rules[c.R_BLOCK_STOP_PERCENT] = config["blocked_hitstop_percent"]
+    rules[c.R_SCALE_STEP] = combo["scale_step_percent"]
+    rules[c.R_SCALE_FLOOR] = combo["scale_floor_percent"]
+    rules[c.R_AIR_POP] = to_units(combo["air_pop_speed"])
+    rules[c.R_AIR_LIMIT] = combo["air_hit_limit"]
+    rules[c.R_DOWN_TICKS] = knockdown["down_ticks"]
+    rules[c.R_GET_UP_TICKS] = knockdown["get_up_ticks"]
+    rules[c.R_KNOCK_PUSH_TICKS] = knockdown["push_ticks"]
+    rules[c.R_CLASH_PUSH] = to_units(config["throw_clash_push"])
+    rules[c.R_METER_MAX] = meter["max"] * c.METER_UNITS
+    rules[c.R_METER_DEALT] = meter_per_damage(meter["damage_dealt_per_point"])
+    rules[c.R_METER_TAKEN] = meter_per_damage(meter["damage_taken_per_point"])
+    return rules
 
-    moves = np.zeros((c.MOVE_COUNT, c.MOVE_COLUMNS), dtype=np.int64)
-    for index, name in ((c.LIGHT, "light"), (c.HEAVY, "heavy"), (c.LOW, "low")):
-        attack = config["attacks"][name]
-        moves[index, c.M_STARTUP] = attack["startup"]
-        moves[index, c.M_ACTIVE] = attack["active"]
-        moves[index, c.M_RECOVERY] = attack["recovery"]
-        moves[index, c.M_DAMAGE] = attack["damage"]
-        moves[index, c.M_REACH] = to_units(attack["reach"])
-        moves[index, c.M_BOTTOM] = to_units(attack["bottom"])
-        moves[index, c.M_TOP] = to_units(attack["top"])
-        moves[index, c.M_HIT_STUN] = attack["hit_stun"]
-        moves[index, c.M_BLOCK_STUN] = attack["block_stun"]
-        moves[index, c.M_PUSH] = to_units(attack["push"])
-        moves[index, c.M_MUST_CROUCH] = attack["must_crouch_block"]
-    return rules, moves
+
+def build(config: dict) -> tuple[np.ndarray, np.ndarray]:
+    """Return (rules, moves). Lengths become units; speeds become units per tick."""
+    fighters = config["fighters"]
+    moves = np.zeros((len(fighters), c.MOVE_COUNT, c.MOVE_COLUMNS), dtype=np.int64)
+    for kind, fighter in enumerate(fighters):
+        for name, number in MOVE_NUMBERS.items():
+            data, row = fighter["moves"][name], moves[kind, number]
+            row[c.M_STARTUP] = data["startup"]
+            row[c.M_ACTIVE] = data["active"]
+            row[c.M_RECOVERY] = data["recovery"]
+            row[c.M_DAMAGE] = data["damage"]
+            row[c.M_REACH] = to_units(data["reach"])
+            row[c.M_BOTTOM] = to_units(data["bottom"])
+            row[c.M_TOP] = to_units(data["top"])
+            row[c.M_HIT_STUN] = data["hit_stun"]
+            row[c.M_BLOCK_STUN] = data["block_stun"]
+            row[c.M_PUSH] = to_units(data["push"])
+            row[c.M_HITSTOP] = data["hitstop"]
+            row[c.M_LAUNCH] = to_units(data["launch_speed"])
+            row[c.M_GUARD] = GUARDS[data["guard"]]
+            row[c.M_CANCELS] = sum(1 << CANCEL_BITS[into] for into in data["cancels"])
+    return build_rules(config), moves

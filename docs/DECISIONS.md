@@ -89,3 +89,57 @@ Replays hold the rules version, a fingerprint of `data/combat.json`, the seed, e
 - No replay was found after the first confirmed match, and the cause was not established. Saving could not be made to fail in the packaged app.
 - A replay written later by the unmodified app (10:02, 2,113 ticks) is in `~/Library/Application Support/FightingGame/replays` and replays exactly.
 - The match-over screen now says whether the replay was saved, and shows the error if it was not.
+
+## Milestone 2, stage 1: rules (25 December 2026)
+
+The values in `docs/MILESTONE-2.md` are used as written. `RULES_VERSION` is now 2, so older replays are refused with a message. The 100 test matches were recorded again, as a deliberate change.
+
+### Approved for stage 2: Pull
+
+Pull was listed with 20 hit stun, but Big Orb Guy needs 30 more ticks to finish the move, so the opponent would recover first and could punish a Pull that hit. Raising the stun alone would make Light, Low, Heavy, Pull repeat forever. The user chose: **the first Pull in a combo has 36 hit stun; a later Pull in the same combo still connects, but has 20**, so the opponent recovers first and the combo ends. The tests and the combo search must cover this.
+
+### Values the brief did not give
+
+| Setting | Value |
+| --- | --- |
+| Push from launches and throws, which have no stun to spread it over | Spread over 20 ticks |
+| Two throws connect | Each fighter is pushed back 30 pixels; both finish their throw |
+
+### Rule choices
+
+| Decision | Reason |
+| --- | --- |
+| A strike beats a throw that connects on the same tick | The brief did not say. It rewards attacking a throw attempt. |
+| Launcher always ends in a knockdown, even with no follow-up | The same landing rule for every launched fighter |
+| Launcher pops an airborne fighter up at 3, not 6 | "Any hit on an airborne fighter" is the wider rule |
+| Launcher itself is not one of the three air hits | It hits a grounded fighter |
+| Presses waiting in the buffer do not age during hitstop | Hitstop can last longer than the buffer |
+| A cancel can start at any time from the hit until the move ends | The brief gives no window |
+| An air attack turns to face the opponent when it starts | Otherwise it points the wrong way after jumping over them |
+| A knocked-down fighter is as low as a crouching one | Lets the other fighter jump over |
+| Meter is stored in 40ths of a point | 1 per 8 and 1 per 10 damage are then both whole numbers |
+| Meter bars and a hit counter are already drawn | Stage 1 cannot be judged without them |
+
+### Known behavior to judge in play
+
+Pushback can carry the opponent out of reach during longer combos. Measured from centre to centre in the open, with the bodies touching at 28:
+
+| Combo | Works from |
+| --- | --- |
+| Light, Heavy | 28 to 53 |
+| Light, Launcher | 28 to 45 |
+| Heavy, Launcher | 28 to 43 |
+| Light, Low, Heavy | 28 to 45 |
+| Light, Heavy, Launcher | 28 to 33 |
+| Light, Low, Heavy, Launcher | Never |
+
+### Combo search result
+
+`tools/search_combos.py` played 72 starting places through the real rules: in the open, opponent at the wall and attacker at the wall. It took 6 minutes 30 seconds.
+
+- **Strongest combo found: 314 damage**, against an opponent at the wall: jumping air attack, Light, Heavy, Launcher, jumping air attack, Low, Heavy.
+- **Ceiling: 359.** Every ground route is tried, then each remaining air hit is counted as the strongest strike. The limit is 500.
+- **No endless combo.**
+- The air part is sampled (200 of 27,342 launches, in steps of 2 to 4 ticks), so a real combo could be stronger than 314, but not above 359.
+
+One tick for one match averages 0.023 ms (limit 2 ms). The 12 ms frame benchmark has not been run for this stage.

@@ -1,0 +1,33 @@
+# 1v1 fighting game
+
+A 2D pixel-art fighting game written in Python, for Apple silicon Macs.
+
+## Run from source
+
+Open the project folder in VS Code, open a terminal (**Terminal > New Terminal**) and run:
+
+```sh
+~/.local/bin/uv run python -m game.main
+```
+
+The game starts in [`game/main.py`](game/main.py).
+
+Run the command from the project folder. Running `game/main.py` as a file, including with VS Code's **Run Python File** button, fails with `ModuleNotFoundError: No module named 'game'`.
+
+The command needs [uv](https://docs.astral.sh/uv/) 0.14.0. To set up the project's Python and packages ahead of time:
+
+```sh
+~/.local/bin/uv sync --managed-python
+```
+
+## Controls
+
+| Action | Player 1 | Player 2 |
+| --- | --- | --- |
+| Move and jump | W A S D | Arrow keys |
+| Light attack | C | `,` |
+| Heavy attack | V | `.` |
+| Dash | B | `/` |
+| Throw | G | `;` |
+
+Hold Down with Light for a low attack, or with Heavy for a launcher. Light or Heavy in the air is an air attack. Hold away from the opponent to block. Press P to pause, R for a new match, F for full screen and Esc to quit.

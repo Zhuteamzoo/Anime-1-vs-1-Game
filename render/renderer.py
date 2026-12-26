@@ -167,7 +167,7 @@ class Renderer:
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         self._draw_rects(match_hud.bars(match, fighter, rules), GAME_SIZE)
         size = (view.width, view.height)
-        for text, centre_x, top, height in match_hud.texts(match, rules, paused, note):
+        for text, centre_x, top, height in match_hud.texts(match, fighter, rules, paused, note):
             image = self.text.get(text, height * view.scale)
             left = centre_x * view.scale - image.width // 2
             self._draw_image(image, (left, top * view.scale, *image.size), size, False)

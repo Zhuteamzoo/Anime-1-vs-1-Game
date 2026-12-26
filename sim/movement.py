@@ -1,6 +1,7 @@
-"""Timers, actions, movement, walls and body pushing."""
+"""Timers, movement, walls and body pushing."""
 
 from sim import columns as c
+from sim.events import add_fighter_event
 
 
 def is_free(f):
@@ -13,25 +14,41 @@ def body_height(f, rules):
     return rules[c.R_CROUCH_HEIGHT] if f[c.CROUCHING] else rules[c.R_STAND_HEIGHT]
 
 
+def stand_up(f):
+    """Able to act again, which ends any combo against this fighter."""
+    f[c.STATE] = c.IDLE
+    f[c.STATE_TICK] = 0
+    f[c.MOVE] = c.NO_MOVE
+    f[c.VX] = 0
+    f[c.COMBO_HITS] = 0
+    f[c.COMBO_DAMAGE] = 0
+    f[c.AIR_HITS] = 0
+
+
 def advance_timers(f, rules, moves):
     state = f[c.STATE]
+    f[c.STATE_TICK] += 1
+    tick = f[c.STATE_TICK]
     if state == c.ATTACK:
-        f[c.STATE_TICK] += 1
-        move = moves[f[c.MOVE]]
-        if f[c.STATE_TICK] >= move[c.M_STARTUP] + move[c.M_ACTIVE] + move[c.M_RECOVERY]:
-            f[c.STATE] = c.IDLE
-            f[c.MOVE] = c.NO_MOVE
-    elif state == c.DASH:
-        f[c.STATE_TICK] += 1
-        if f[c.STATE_TICK] >= rules[c.R_DASH_TICKS]:
-            f[c.STATE] = c.IDLE
-            f[c.VX] = 0
+        move = moves[f[c.TYPE], f[c.MOVE]]
+        length = move[c.M_STARTUP] + move[c.M_ACTIVE] + move[c.M_RECOVERY]
+        if f[c.MOVE] != c.AIR and tick >= length:  # an air attack ends by landing
+            stand_up(f)
     elif state == c.HIT_STUN or state == c.BLOCK_STUN:
-        f[c.STATE_TICK] += 1
         if f[c.STUN] > 0:
             f[c.STUN] -= 1
-        elif f[c.Y] == 0:
-            f[c.STATE] = c.IDLE
+        else:
+            stand_up(f)
+    elif state == c.DOWN:
+        if tick >= rules[c.R_DOWN_TICKS]:
+            f[c.STATE] = c.GETTING_UP
+            f[c.STATE_TICK] = 0
+    elif (
+        (state == c.DASH and tick >= rules[c.R_DASH_TICKS])
+        or (state == c.GETTING_UP and tick >= rules[c.R_GET_UP_TICKS])
+        or (state == c.LANDING and tick >= rules[c.R_LANDING_TICKS])
+    ):
+        stand_up(f)
 
 
 def held_direction(buttons):
@@ -39,49 +56,7 @@ def held_direction(buttons):
     return (1 if buttons & c.IN_RIGHT else 0) - (1 if buttons & c.IN_LEFT else 0)
 
 
-def start_attack(f, move):
-    f[c.STATE] = c.ATTACK
-    f[c.STATE_TICK] = 0
-    f[c.MOVE] = move
-    f[c.HAS_HIT] = 0
-    f[c.VX] = 0
-    f[c.CROUCHING] = 1 if move == c.LOW else 0
-
-
-def choose_action(f, buttons, pressed, rules):
-    """A free fighter picks: attack, then dash, jump, crouch, walk or stand."""
-    direction = held_direction(buttons)
-    down = buttons & c.IN_DOWN
-    if pressed & c.IN_HEAVY:
-        start_attack(f, c.HEAVY)
-    elif pressed & c.IN_LIGHT:
-        start_attack(f, c.LOW if down else c.LIGHT)
-    elif pressed & c.IN_DASH:
-        f[c.STATE] = c.DASH
-        f[c.STATE_TICK] = 0
-        f[c.CROUCHING] = 0
-        f[c.VX] = (direction if direction != 0 else f[c.FACING]) * rules[c.R_DASH_SPEED]
-    elif buttons & c.IN_UP:
-        f[c.STATE] = c.JUMP
-        f[c.CROUCHING] = 0
-        f[c.VY] = rules[c.R_JUMP_SPEED]
-        f[c.VX] = direction * rules[c.R_JUMP_SIDEWAYS]
-    elif down:
-        f[c.STATE] = c.CROUCH
-        f[c.CROUCHING] = 1
-        f[c.VX] = 0
-    else:
-        f[c.CROUCHING] = 0
-        if direction == 0:
-            f[c.STATE] = c.IDLE
-            f[c.VX] = 0
-        else:
-            f[c.STATE] = c.WALK
-            forward = direction == f[c.FACING]
-            f[c.VX] = direction * rules[c.R_WALK_FORWARD if forward else c.R_WALK_BACK]
-
-
-def move_by_speed(f, rules):
+def move_by_speed(p, f, rules, events):
     f[c.X] += f[c.VX]
     if f[c.Y] > 0 or f[c.VY] > 0:
         f[c.Y] += f[c.VY]
@@ -90,8 +65,19 @@ def move_by_speed(f, rules):
             f[c.Y] = 0
             f[c.VY] = 0
             f[c.VX] = 0
-            if f[c.STATE] == c.JUMP:
-                f[c.STATE] = c.IDLE
+            touch_floor(p, f, events)
+
+
+def touch_floor(p, f, events):
+    if f[c.STATE] == c.LAUNCHED:
+        f[c.STATE] = c.DOWN
+        f[c.CROUCHING] = 1  # lying down is as low as crouching
+        add_fighter_event(events, c.EV_KNOCKDOWN, p, f)
+    else:
+        f[c.STATE] = c.LANDING if f[c.STATE] == c.ATTACK else c.IDLE
+        f[c.MOVE] = c.NO_MOVE
+        add_fighter_event(events, c.EV_LAND, p, f)
+    f[c.STATE_TICK] = 0
 
 
 def push_step(f):

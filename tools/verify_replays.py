@@ -10,12 +10,15 @@ from pathlib import Path
 from game import replay
 from game.data_files import load_config
 from sim import columns as c
+from sim.tables import MOVE_NUMBERS
 
 
 def verify(paths: list[Path]) -> dict:
     config = load_config()
     result = {"checked": 0, "failures": [], "ticks": 0, "checksums": 0}
     result |= {"finished": 0, "with_blocks": 0, "with_timeout": 0, "with_double_fall": 0}
+    hit_names = {number: f"with_{name}_hit" for name, number in MOVE_NUMBERS.items()}
+    result |= dict.fromkeys(hit_names.values(), 0)
     for path in paths:
         seen = set()
 
@@ -24,6 +27,9 @@ def verify(paths: list[Path]) -> dict:
                 (fighter[0, :, c.STATE] == c.BLOCK_STUN) & (fighter[0, :, c.STATE_TICK] == 0)
             ).any():
                 seen.add("with_blocks")
+            for f in fighter[0]:
+                if f[c.CONTACT] == c.TOUCHED_HIT and f[c.MOVE] != c.NO_MOVE:
+                    seen.add(hit_names[int(f[c.MOVE])])
             if match[0, c.PHASE] != c.FIGHT:
                 if match[0, c.TIMER] == 0:
                     seen.add("with_timeout")

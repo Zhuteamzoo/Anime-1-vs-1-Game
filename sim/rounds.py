@@ -1,10 +1,11 @@
 """Round and match results."""
 
 from sim import columns as c
+from sim.events import add_event
 from sim.state import reset_round
 
 
-def finish_tick(match, fighter, rules):
+def finish_tick(match, fighter, rules, events):
     """Count the round timer down and decide whether the round or match has ended."""
     match[c.TIMER] -= 1
     health_0 = fighter[0, c.HEALTH]
@@ -22,6 +23,7 @@ def finish_tick(match, fighter, rules):
     else:
         result = c.DRAW
     match[c.ROUND_RESULT] = result
+    add_event(events, c.EV_ROUND_END, 0, c.NO_MOVE, result, 0, 0)
 
     if match[c.WINS_1] >= rules[c.R_WINS_NEEDED] or match[c.WINS_2] >= rules[c.R_WINS_NEEDED]:
         match[c.PHASE] = c.OVER

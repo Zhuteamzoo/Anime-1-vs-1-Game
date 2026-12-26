@@ -34,6 +34,8 @@ def test_100_recorded_matches_replay_exactly_in_fresh_processes():
     assert total["with_blocks"] >= 5
     assert total["with_timeout"] >= 5
     assert total["with_double_fall"] >= 3
+    for move in ("light", "heavy", "low", "launcher", "air", "throw"):
+        assert total[f"with_{move}_hit"] >= 10, move
 
 
 def short_recording():
@@ -55,7 +57,7 @@ def test_save_load_and_play(tmp_path):
 def test_refuses_changed_rules_or_data_and_says_why():
     recording = short_recording()
     changed = json.loads(json.dumps(CONFIG))
-    changed["attacks"]["light"]["damage"] = 41
+    changed["fighters"][0]["moves"]["light"]["damage"] = 41
     with pytest.raises(replay.ReplayError, match="move data has changed"):
         replay.play(recording, changed)
     recording.rules_version += 1

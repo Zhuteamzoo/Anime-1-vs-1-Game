@@ -24,13 +24,14 @@ uv lives in `~/.local/bin`, which may not be on the PATH. Run everything from th
 | Package | `uv run pyinstaller --noconfirm tools/game.spec` (writes `dist/Fighting Game Test.app`) |
 | Check move data | `uv run python -m tools.check_data` |
 | Verify replays | `uv run python -m tools.verify_replays tests/replays` |
+| Search for the strongest combo | `uv run python -m tools.search_combos` |
 | Record test replays again | `uv run python -m tools.record_replays` (only after a deliberate rules or data change) |
 | Benchmark source | `uv run python -m game.main --benchmark 60 --report "$PWD/benchmarks/source.json"` |
 | Benchmark app | `open -W -n "dist/Fighting Game Test.app" --args --benchmark 60 --report "$PWD/benchmarks/app.json"` |
 
 Add `--fullscreen` to benchmark in full screen. Rebuild the app before benchmarking it.
 
-Keys for player 1 / player 2: move W A S D / arrows, Light C / `,`, Heavy V / `.`, Dash B / `/`. Down + Light is Low. Reserved: Special Z / K, Super X / L, Throw G / `;`.
+Keys for player 1 / player 2: move W A S D / arrows, Light C / `,`, Heavy V / `.`, Dash B / `/`. Throw G / `;`. Down + Light is Low, Down + Heavy is Launcher, Light or Heavy in the air is the air attack. Special Z / K and Super X / L do nothing until milestone 2, stage 2.
 
 Shared keys: 1 2 3 body, hurt and hit boxes, P pause, O step, R new match, Space shockwave, T stress mode, H frame time, F full screen, Esc quit.
 
@@ -42,6 +43,8 @@ Shared keys: 1 2 3 body, hurt and hit boxes, P pause, O step, R new match, Space
 - **One simulation:** state lives in arrays with a slot per match. The game runs one match, training runs many. Never write a second version.
 - **Two run modes:** from milestone 4, Numba compiles the same functions for training. A test must show identical results in both modes.
 - **Change `RULES_VERSION`** (`sim/columns.py`) when a change could alter how a fight plays out.
+- **Events:** `step` replaces a small whole-number list each tick (`sim/events.py`). Effects and sound read it; the rules never do.
+- **Fighter types:** moves are stored per type number. The simulation never sees names.
 - **Move data** lives in `data/combat.json`, never in the logic.
 - **No classes, dictionaries or text inside a tick**, so Numba can compile it.
 - `sim` never imports graphics, sound, window, input or clock code. `tests/test_folder_rules.py` enforces this.

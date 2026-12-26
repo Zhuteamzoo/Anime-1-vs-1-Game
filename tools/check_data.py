@@ -3,7 +3,7 @@
 Run with: uv run python -m tools.check_data
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -11,6 +11,8 @@ from game.data_files import load_config
 from sim.tables import build
 
 Count = Annotated[int, Field(gt=0)]
+Whole = Annotated[int, Field(ge=0)]
+Percent = Annotated[int, Field(gt=0, le=100)]
 Length = Annotated[float, Field(gt=0)]
 
 
@@ -40,6 +42,7 @@ class Movement(Strict):
     jump_speed: Length
     gravity_units: Count
     jump_sideways: Length
+    landing_ticks: Count
 
 
 class Body(Strict):
@@ -48,30 +51,69 @@ class Body(Strict):
     crouch_height: Count
 
 
-class Attack(Strict):
+class Combo(Strict):
+    scale_step_percent: Percent
+    scale_floor_percent: Percent
+    air_pop_speed: Length
+    air_hit_limit: Count
+
+
+class Knockdown(Strict):
+    down_ticks: Count
+    get_up_ticks: Count
+    push_ticks: Count
+
+
+class Meter(Strict):
+    max: Count
+    damage_dealt_per_point: Count
+    damage_taken_per_point: Count
+
+
+class Move(Strict):
     startup: Count
     active: Count
-    recovery: Count
+    recovery: Whole  # 0 for the air attack, which recovers by landing
     damage: Count
     reach: Count
-    bottom: Annotated[int, Field(ge=0)]
+    bottom: int
     top: Count
-    hit_stun: Count
-    block_stun: Count
+    hit_stun: Whole  # 0 for launches and throws, which knock down instead
+    block_stun: Whole
     push: Count
-    must_crouch_block: bool
+    hitstop: Count
+    launch_speed: Annotated[float, Field(ge=0)]
+    guard: Literal["any", "crouch", "stand", "none"]
+    cancels: list[Literal["light", "heavy", "low", "launcher", "throw", "jump"]]
 
     @model_validator(mode="after")
-    def box_has_height(self):
+    def makes_sense(self):
         if self.top <= self.bottom:
             raise ValueError("top must be above bottom")
+        if (self.block_stun == 0) != (self.guard == "none"):
+            raise ValueError("only a move that cannot be blocked has no block stun")
         return self
 
 
-class Attacks(Strict):
-    light: Attack
-    heavy: Attack
-    low: Attack
+class Moves(Strict):
+    light: Move
+    heavy: Move
+    low: Move
+    launcher: Move
+    air: Move
+    throw: Move
+
+    @model_validator(mode="after")
+    def hits_do_something(self):
+        for name in ("light", "heavy", "low", "launcher", "air"):
+            move = getattr(self, name)
+            if (move.hit_stun == 0) != (move.launch_speed > 0):
+                raise ValueError(f"{name} must either stun or launch")
+        return self
+
+
+class Fighter(Strict):
+    moves: Moves
 
 
 class Combat(Strict):
@@ -79,7 +121,13 @@ class Combat(Strict):
     match: Match
     movement: Movement
     body: Body
-    attacks: Attacks
+    input_buffer_ticks: Count
+    blocked_hitstop_percent: Percent
+    combo: Combo
+    knockdown: Knockdown
+    throw_clash_push: Count
+    meter: Meter
+    fighters: Annotated[list[Fighter], Field(min_length=1)]
 
     @model_validator(mode="after")
     def stage_fits(self):

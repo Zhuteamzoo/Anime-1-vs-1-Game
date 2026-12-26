@@ -8,7 +8,7 @@ import numpy as np
 
 from game.data_files import fingerprint
 from sim import columns as c
-from sim.state import new_state
+from sim.state import new_events, new_state
 from sim.step import step
 from sim.tables import build
 
@@ -99,10 +99,11 @@ def play(replay: Replay, config: dict, on_tick=None) -> None:
         raise ReplayError("Cannot play this replay: its final checksum is missing.")
     rules, moves = build(config)
     match, fighter = new_state(rules, [replay.seed])
+    events = new_events(1)
     expected = dict(replay.checks)
     inputs = replay.inputs.astype(np.int64)
     for tick in range(len(inputs)):
-        step(match, fighter, inputs[tick : tick + 1], rules, moves)
+        step(match, fighter, events, inputs[tick : tick + 1], rules, moves)
         if on_tick:
             on_tick(match, fighter)
         if tick + 1 in expected and checksum(match, fighter) != expected[tick + 1]:

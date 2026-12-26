@@ -14,24 +14,61 @@
     "dash_ticks": 14,
     "jump_speed": 7,
     "gravity_units": 90,
-    "jump_sideways": 2
+    "jump_sideways": 2,
+    "landing_ticks": 4
   },
   "body": { "width": 28, "stand_height": 56, "crouch_height": 38 },
-  "attacks": {
-    "light": {
-      "startup": 5, "active": 3, "recovery": 9, "damage": 40, "reach": 26,
-      "bottom": 28, "top": 40, "hit_stun": 15, "block_stun": 10, "push": 12,
-      "must_crouch_block": false
-    },
-    "heavy": {
-      "startup": 12, "active": 4, "recovery": 20, "damage": 90, "reach": 36,
-      "bottom": 24, "top": 44, "hit_stun": 25, "block_stun": 16, "push": 24,
-      "must_crouch_block": false
-    },
-    "low": {
-      "startup": 7, "active": 3, "recovery": 13, "damage": 50, "reach": 30,
-      "bottom": 0, "top": 14, "hit_stun": 17, "block_stun": 11, "push": 16,
-      "must_crouch_block": true
+  "input_buffer_ticks": 6,
+  "blocked_hitstop_percent": 50,
+  "combo": {
+    "scale_step_percent": 10,
+    "scale_floor_percent": 30,
+    "air_pop_speed": 3,
+    "air_hit_limit": 3
+  },
+  "knockdown": { "down_ticks": 30, "get_up_ticks": 12, "push_ticks": 20 },
+  "throw_clash_push": 30,
+  "meter": { "max": 100, "damage_dealt_per_point": 8, "damage_taken_per_point": 10 },
+  "fighters": [
+    {
+      "moves": {
+        "light": {
+          "startup": 5, "active": 3, "recovery": 9, "damage": 40, "reach": 26,
+          "bottom": 28, "top": 40, "hit_stun": 15, "block_stun": 10, "push": 12,
+          "hitstop": 6, "launch_speed": 0, "guard": "any",
+          "cancels": ["low", "heavy", "launcher"]
+        },
+        "heavy": {
+          "startup": 12, "active": 4, "recovery": 20, "damage": 90, "reach": 36,
+          "bottom": 24, "top": 44, "hit_stun": 25, "block_stun": 16, "push": 24,
+          "hitstop": 10, "launch_speed": 0, "guard": "any",
+          "cancels": ["launcher"]
+        },
+        "low": {
+          "startup": 7, "active": 3, "recovery": 13, "damage": 50, "reach": 30,
+          "bottom": 0, "top": 14, "hit_stun": 17, "block_stun": 11, "push": 16,
+          "hitstop": 6, "launch_speed": 0, "guard": "crouch",
+          "cancels": ["heavy", "launcher"]
+        },
+        "launcher": {
+          "startup": 10, "active": 4, "recovery": 26, "damage": 70, "reach": 26,
+          "bottom": 20, "top": 70, "hit_stun": 0, "block_stun": 14, "push": 8,
+          "hitstop": 10, "launch_speed": 6, "guard": "any",
+          "cancels": ["jump"]
+        },
+        "air": {
+          "startup": 8, "active": 6, "recovery": 0, "damage": 60, "reach": 24,
+          "bottom": -8, "top": 24, "hit_stun": 18, "block_stun": 12, "push": 12,
+          "hitstop": 6, "launch_speed": 0, "guard": "stand",
+          "cancels": []
+        },
+        "throw": {
+          "startup": 6, "active": 2, "recovery": 28, "damage": 100, "reach": 20,
+          "bottom": 0, "top": 56, "hit_stun": 0, "block_stun": 0, "push": 60,
+          "hitstop": 6, "launch_speed": 0, "guard": "none",
+          "cancels": []
+        }
+      }
     }
-  }
+  ]
 }

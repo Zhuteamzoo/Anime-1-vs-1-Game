@@ -2,7 +2,7 @@
 
 from render.particles import FLOOR_Y
 from sim import columns as c
-from sim.combat import hitbox, hurtbox, is_active
+from sim.combat import can_be_struck, hitbox, hurtbox, is_active
 from sim.movement import body_height
 
 PLAYER_COLORS = ((0.86, 0.42, 0.22), (0.20, 0.55, 0.82))
@@ -38,12 +38,20 @@ def fighter_rects(fighter, rules, moves, camera: int, show: set[str]):
             color = (1.0, 0.93, 0.85, 1.0) if f[c.STATE_TICK] < 4 else (0.55, 0.22, 0.22, 1.0)
         elif f[c.STATE] == c.BLOCK_STUN:
             color = (*(v * 0.45 + 0.35 for v in base), 1.0)
+        elif f[c.STATE] in (c.LAUNCHED, c.DOWN):
+            color = (0.55, 0.22, 0.22, 1.0)
+        elif f[c.STATE] == c.GETTING_UP:  # cannot be hit
+            color = (*base, 0.5)
+        elif f[c.STATE] == c.LANDING:
+            color = (*(v * 0.7 for v in base), 1.0)
         half = int(rules[c.R_BODY_WIDTH]) // 2
         height = int(body_height(f, rules))
         feet = f[c.Y]
         if f[c.STATE] == c.DEFEATED:  # lies on the floor, even if beaten mid-jump
             feet = 0
             height //= 4
+        elif f[c.STATE] == c.DOWN:
+            height //= 3
         body = screen_rect((f[c.X] - half, f[c.X] + half, feet, feet + height), camera)
         result.append((body, color))
         x, y, w, _ = body
@@ -62,7 +70,7 @@ def fighter_rects(fighter, rules, moves, camera: int, show: set[str]):
 
         if "body" in show:
             result += outline(body, BODY_OUTLINE)
-        if "hurt" in show:
+        if "hurt" in show and can_be_struck(f, rules):
             result += outline(screen_rect(hurtbox(f, rules), camera), HURT_OUTLINE)
         if "hit" in show and is_active(f, moves):
             result += outline(screen_rect(hitbox(f, rules, moves), camera), HIT_OUTLINE)

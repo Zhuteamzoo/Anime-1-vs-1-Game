@@ -1,5 +1,5 @@
 import pytest
-from helpers import MOVES, UNIT, Duel
+from helpers import MOVES_0, UNIT, Duel
 
 from sim import columns as c
 
@@ -8,7 +8,7 @@ ATTACKS = [(c.IN_LIGHT, c.LIGHT), (c.IN_HEAVY, c.HEAVY), (DOWN | c.IN_LIGHT, c.L
 
 
 def timing(move):
-    return tuple(int(MOVES[move, i]) for i in (c.M_STARTUP, c.M_ACTIVE, c.M_RECOVERY))
+    return tuple(int(MOVES_0[move, i]) for i in (c.M_STARTUP, c.M_ACTIVE, c.M_RECOVERY))
 
 
 def hit_tick(button, appear_at, gap=34):
@@ -46,12 +46,12 @@ def test_one_hit_per_use(button, move):
     duel = Duel(gap=34)
     duel.tick(button)
     duel.tick(count=60)
-    assert duel.b[c.HEALTH] == 1000 - MOVES[move, c.M_DAMAGE]
+    assert duel.b[c.HEALTH] == 1000 - MOVES_0[move, c.M_DAMAGE]
 
 
 @pytest.mark.parametrize(("button", "move"), ATTACKS)
 def test_reach_is_measured_from_the_body(button, move):
-    edge = 28 + int(MOVES[move, c.M_REACH]) // UNIT
+    edge = 28 + int(MOVES_0[move, c.M_REACH]) // UNIT
     startup = timing(move)[0]
     assert hit_tick(button, 0, gap=edge - 1) == startup
     assert hit_tick(button, 0, gap=edge) is None
@@ -67,7 +67,7 @@ def test_standing_and_crouching_blocks(button, move, crouch):
         duel.tick(0, guard)
     blocked = crouch or move != c.LOW
     assert duel.b[c.STATE] == (c.BLOCK_STUN if blocked else c.HIT_STUN)
-    assert duel.b[c.HEALTH] == 1000 - (0 if blocked else MOVES[move, c.M_DAMAGE])
+    assert duel.b[c.HEALTH] == 1000 - (0 if blocked else MOVES_0[move, c.M_DAMAGE])
 
 
 def test_holding_toward_the_opponent_does_not_block():
@@ -92,13 +92,14 @@ def test_cannot_block_in_the_air_or_while_attacking():
 @pytest.mark.parametrize("blocked", [False, True])
 def test_stun_lasts_exactly_as_listed(button, move, blocked):
     guard = (RIGHT | DOWN) if blocked else 0
-    stun = int(MOVES[move, c.M_BLOCK_STUN if blocked else c.M_HIT_STUN])
+    stun = int(MOVES_0[move, c.M_BLOCK_STUN if blocked else c.M_HIT_STUN])
     stunned = c.BLOCK_STUN if blocked else c.HIT_STUN
     duel = Duel(gap=34)
     duel.tick(button, guard)
     for _ in range(timing(move)[0]):
         duel.tick(0, guard)
     assert duel.b[c.STATE] == stunned
+    duel.thaw()
     for _ in range(stun):
         duel.tick()
         assert duel.b[c.STATE] == stunned
@@ -111,7 +112,7 @@ def test_push_back_adds_up_exactly(button, move):
     duel = Duel(gap=34)
     duel.tick(button)
     duel.tick(count=60)
-    assert duel.b[c.X] - duel.a[c.X] == 34 * UNIT + MOVES[move, c.M_PUSH]
+    assert duel.b[c.X] - duel.a[c.X] == 34 * UNIT + MOVES_0[move, c.M_PUSH]
 
 
 @pytest.mark.parametrize(("button", "move"), ATTACKS)
@@ -122,7 +123,7 @@ def test_against_a_wall_the_attacker_is_pushed_instead(button, move):
     duel.tick(button)
     duel.tick(count=60)
     assert duel.b[c.X] == wall
-    assert start - duel.a[c.X] == MOVES[move, c.M_PUSH]
+    assert start - duel.a[c.X] == MOVES_0[move, c.M_PUSH]
 
 
 def test_a_trade_hurts_both():

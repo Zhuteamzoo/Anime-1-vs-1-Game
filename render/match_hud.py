@@ -5,6 +5,9 @@ from render.viewport import GAME_WIDTH
 from sim import columns as c
 
 BAR_WIDTH = 196
+METER_WIDTH = 100
+METER_COLOR = (0.15, 0.7, 0.7, 1.0)
+METER_FULL = (1.0, 0.75, 0.25, 1.0)
 NAMES = {c.PLAYER_1: "PLAYER 1", c.PLAYER_2: "PLAYER 2"}
 
 
@@ -18,6 +21,12 @@ def bars(match, fighter, rules):
         result.append(((left - 1, 7, BAR_WIDTH + 2, 12), (0.85, 0.85, 0.9, 1.0)))
         result.append(((left, 8, BAR_WIDTH, 10), (0.16, 0.08, 0.12, 1.0)))
         result.append(((start, 8, fill, 10), (*PLAYER_COLORS[p], 1.0)))
+        full = int(fighter[p, c.METER]) == int(rules[c.R_METER_MAX])
+        fill = METER_WIDTH * int(fighter[p, c.METER]) // int(rules[c.R_METER_MAX])
+        meter_left = left if p == 0 else left + BAR_WIDTH - METER_WIDTH
+        start = meter_left if p == 0 else meter_left + METER_WIDTH - fill
+        result.append(((meter_left, 22, METER_WIDTH, 5), (0.16, 0.12, 0.2, 1.0)))
+        result.append(((start, 22, fill, 5), METER_FULL if full else METER_COLOR))
         wins = int(match[c.WINS_1 + p])
         for i in range(int(rules[c.R_WINS_NEEDED])):
             x = left + BAR_WIDTH - 8 - i * 11 if p == 0 else left + i * 11
@@ -26,10 +35,15 @@ def bars(match, fighter, rules):
     return result
 
 
-def texts(match, rules, paused: bool, note: str = ""):
+def texts(match, fighter, rules, paused: bool, note: str = ""):
     """(text, centre x, top y, size) in game pixels."""
     seconds = -(-int(match[c.TIMER]) // c.TICKS_PER_SECOND)  # round up
     result = [(str(seconds), GAME_WIDTH // 2, 7, 22)]
+    for p in range(2):  # the hits player p is landing are counted on the opponent
+        hits = int(fighter[1 - p, c.COMBO_HITS])
+        if hits > 1:
+            label = f"{hits} hits  {int(fighter[1 - p, c.COMBO_DAMAGE])}"
+            result.append((label, 60 if p == 0 else GAME_WIDTH - 60, 40, 16))
     phase, last = int(match[c.PHASE]), int(match[c.ROUND_RESULT])
     message = ""
     if phase == c.PAUSE:

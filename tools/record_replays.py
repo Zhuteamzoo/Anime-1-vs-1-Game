@@ -11,14 +11,22 @@ import numpy as np
 from game import replay
 from game.data_files import load_config
 from sim import columns as c
-from sim.state import new_state
+from sim.state import new_events, new_state
 from sim.step import step
 from sim.tables import build
 
 FOLDER = Path(__file__).resolve().parent.parent / "tests" / "replays"
 KINDS = ["random"] * 70 + ["brawl"] * 10 + ["turtle"] * 10 + ["mirror"] * 6 + ["timeout"] * 4
-ATTACKS = [c.IN_LIGHT, c.IN_HEAVY, c.IN_DOWN | c.IN_LIGHT]
-ANYTHING = [0, c.IN_LEFT, c.IN_RIGHT, c.IN_UP, c.IN_DOWN, c.IN_DASH, *ATTACKS]
+ATTACKS = [
+    c.IN_LIGHT,
+    c.IN_HEAVY,
+    c.IN_DOWN | c.IN_LIGHT,
+    c.IN_DOWN | c.IN_HEAVY,
+    c.IN_THROW,
+]
+JUMPS = [c.IN_UP, c.IN_UP | c.IN_LEFT, c.IN_UP | c.IN_RIGHT]
+BUTTONS = c.IN_LIGHT | c.IN_HEAVY | c.IN_THROW
+ANYTHING = [0, c.IN_LEFT, c.IN_RIGHT, c.IN_DOWN, c.IN_DASH, *JUMPS, *ATTACKS]
 
 
 class Player:
@@ -37,9 +45,13 @@ class Player:
         me, other = fighter[self.number], fighter[1 - self.number]
         side = me[c.SIDE]
         toward, away = (c.IN_RIGHT, c.IN_LEFT) if side < 0 else (c.IN_LEFT, c.IN_RIGHT)
+        if me[c.STATE] == c.JUMP and self.rng.random() < 0.5:
+            return c.IN_LIGHT
+        if me[c.CONTACT] == c.TOUCHED_HIT and self.rng.random() < 0.6:  # try a cancel
+            return ATTACKS[self.rng.integers(len(ATTACKS))] | c.IN_UP
         near = abs(me[c.X] - other[c.X]) < 60 * c.UNITS_PER_PIXEL
         roll = self.rng.random()
-        attack = ATTACKS[self.rng.integers(3)]
+        attack = ATTACKS[self.rng.integers(len(ATTACKS))]
         if self.kind == "random":
             return ANYTHING[self.rng.integers(len(ANYTHING))] if roll < 0.8 else toward
         if self.kind == "turtle" and self.number == 1:
@@ -52,7 +64,9 @@ class Player:
         self.left = min(self.left, 8)
         if not near:
             return toward if roll < 0.85 else toward | c.IN_DASH
-        return attack if roll < 0.7 else (away if roll < 0.85 else 0)
+        if roll < 0.7:
+            return attack
+        return away if roll < 0.8 else (toward | c.IN_UP if roll < 0.9 else 0)
 
 
 def mirrored(buttons: int) -> int:
@@ -67,17 +81,18 @@ def record(number: int) -> int:
     match, fighter = new_state(rules, [number])
     rng = np.random.default_rng(1000 + number)
     players = [Player(kind, 0, rng), Player(kind, 1, rng)]
+    events = new_events(1)
     recorder = replay.Recorder(config, number)
     previous = 0
     while match[0, c.PHASE] != c.OVER:
         one = players[0].choose(fighter[0])
         # Let go for a tick now and then, or a held attack would never repeat.
-        if one == previous and one & (c.IN_LIGHT | c.IN_HEAVY):
+        if one == previous and one & BUTTONS:
             one = 0
         previous = one
         two = mirrored(one) if kind == "mirror" else players[1].choose(fighter[0])
         inputs = np.array([[one, two]], dtype=np.int64)
-        step(match, fighter, inputs, rules, moves)
+        step(match, fighter, events, inputs, rules, moves)
         recorder.add(inputs[0], match, fighter)
     replay.save(recorder.finish(match, fighter), FOLDER / f"{number:03d}_{kind}.npz")
     return len(recorder.inputs)

@@ -17,7 +17,7 @@ from game.window import GameWindow
 from render.renderer import Renderer
 from render.viewport import GAME_HEIGHT, GAME_WIDTH
 from sim import columns as c
-from sim.state import new_state
+from sim.state import new_events, new_state
 from sim.step import step
 from sim.tables import build
 
@@ -44,6 +44,7 @@ class Session:
     def restart(self) -> None:
         seed = time.time_ns() % 2**31
         self.match, self.fighter = new_state(self.rules, [seed])
+        self.events = new_events(1)
         self.previous = self.fighter.copy()
         self.replay_note = ""  # shown on the match-over screen
         self.recorder = replay.Recorder(self.config, seed)
@@ -54,7 +55,8 @@ class Session:
             return
         self.previous[:] = self.fighter
         current_round = self.match[0, c.ROUND]
-        step(self.match, self.fighter, np.array([buttons], dtype=np.int64), self.rules, self.moves)
+        inputs = np.array([buttons], dtype=np.int64)
+        step(self.match, self.fighter, self.events, inputs, self.rules, self.moves)
         if self.match[0, c.ROUND] != current_round:
             self.previous[:] = self.fighter  # do not glide back to the start places
         self.recorder.add(buttons, self.match, self.fighter)

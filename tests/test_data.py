@@ -25,5 +25,5 @@ def test_bad_data_is_rejected(section, key, value):
 
 def test_fingerprint_changes_with_any_value():
     changed = copy.deepcopy(CONFIG)
-    changed["attacks"]["light"]["damage"] += 1
+    changed["fighters"][0]["moves"]["light"]["damage"] += 1
     assert fingerprint(changed) != fingerprint(CONFIG)

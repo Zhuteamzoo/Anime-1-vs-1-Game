@@ -14,6 +14,7 @@ from sim import columns as c
 
 GAME_SIZE = (GAME_WIDTH, GAME_HEIGHT)
 GLOW_SIZE = (GAME_WIDTH // 2, GAME_HEIGHT // 2)
+MESSAGE_SECONDS = 1.5
 STRESS_WAVE_GAP = 0.17  # seconds; keeps all four shockwaves alive
 BORDER = (0.02, 0.02, 0.035)
 
@@ -30,6 +31,8 @@ class Renderer:
         self.viewport = fit(*GAME_SIZE)
         self.stress = False
         self.show_timing = True
+        self.reduce_flashes = False
+        self.message, self.message_left = "", 0.0
         self.show_boxes: set[str] = set()
         self.centre = (GAME_WIDTH / 2, FLOOR_Y - 28)
         self._next_wave = 0.0
@@ -47,8 +50,7 @@ class Renderer:
             ctx.program(shaders["sprite.vert"], shaders["sprite.frag"]), []
         )
         self.rect = ctx.vertex_array(ctx.program(shaders["sprite.vert"], shaders["rect.frag"]), [])
-        fighter_program = ctx.program(shaders["fighter.vert"], shaders["fighter.frag"])
-        self.fighters = Fighters(ctx, fighter_program, skin, GAME_SIZE)
+        self.fighters = Fighters(ctx, shaders, skin, GAME_SIZE)
         self.particle_buffer = ctx.buffer(reserve=self.particles.vertices.nbytes, dynamic=True)
         particle_program = ctx.program(shaders["particle.vert"], shaders["particle.frag"])
         self.particle_batch = ctx.vertex_array(
@@ -74,6 +76,10 @@ class Renderer:
 
     def toggle_boxes(self, name: str) -> None:
         self.show_boxes ^= {name}
+
+    def say(self, message: str) -> None:
+        """Show a short note at the bottom of the screen, such as a changed setting."""
+        self.message, self.message_left = message, MESSAGE_SECONDS
 
     def shockwave(self) -> None:
         self.waves.trigger(*self.centre)
@@ -102,13 +108,18 @@ class Renderer:
             self.particles.update(seconds)
             self.waves.update(seconds)
             self.seconds += seconds
+            self.fighters.update(fighter, rules, seconds)
             self.ended = 0.0 if match[c.PHASE] == c.FIGHT else self.ended + seconds
+
+        self.message_left = max(self.message_left - seconds, 0.0)
 
         effects = self.stress or self.waves.active > 0
         rects = domain_shade(match, fighter, GAME_SIZE)
         rects += effect_rects(shown, rules, moves, camera)
         self._draw_background(rects, camera)
-        self.fighters.draw(match, shown, camera, self.seconds, self.ended, moves)
+        self.fighters.draw(
+            match, shown, camera, self.seconds, self.ended, moves, self.reduce_flashes
+        )
         self._draw_rects(outline_rects(shown, rules, moves, camera, self.show_boxes), GAME_SIZE)
         self._draw_particles(effects)
         self._draw_glow()
@@ -178,7 +189,10 @@ class Renderer:
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         self._draw_rects(match_hud.bars(match, fighter, rules), GAME_SIZE)
         size = (view.width, view.height)
-        for text, centre_x, top, height in match_hud.texts(match, fighter, rules, paused, note):
+        texts = match_hud.texts(match, fighter, rules, paused, note)
+        if self.message_left > 0:
+            texts.append((self.message, GAME_WIDTH // 2, 244, 14))
+        for text, centre_x, top, height in texts:
             image = self.text.get(text, height * view.scale)
             left = centre_x * view.scale - image.width // 2
             self._draw_image(image, (left, top * view.scale, *image.size), size, False)

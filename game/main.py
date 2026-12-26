@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pygame
 
-from game import controls, replay, resources
+from game import controls, replay, resources, settings
 from game.benchmark import Benchmark, write_report
 from game.data_files import load_config
 from game.loop import FixedClock
@@ -110,6 +110,8 @@ def main() -> int:
     demo = controls.Demo() if automatic else None
     session = Session(load_config(), save_replays=not automatic)
     renderer.stress = args.stress or benchmark is not None
+    chosen = dict(settings.DEFAULTS) if automatic else settings.load()
+    renderer.reduce_flashes = chosen["reduce_flashes"]
     if args.boxes:
         renderer.show_boxes = {"body", "hurt", "hit"}
 
@@ -165,6 +167,11 @@ def main() -> int:
                 elif event.key == pygame.K_r:
                     session.restart()
                     paused = False
+                elif event.key == pygame.K_4:
+                    chosen["reduce_flashes"] = renderer.reduce_flashes = not renderer.reduce_flashes
+                    renderer.say(f"Reduced flashes {'on' if renderer.reduce_flashes else 'off'}")
+                    if not automatic:
+                        settings.save(chosen)
                 elif event.key in BOX_KEYS:
                     renderer.toggle_boxes(BOX_KEYS[event.key])
 

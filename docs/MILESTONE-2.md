@@ -80,6 +80,7 @@ Timings are in ticks and distances in pixels. The plan already sets damage and t
 ## Presentation (stage 3)
 
 - **Look:** an original character with deep crimson hair, gold eyes and an open black jacket (white for player 2). Three small green, blue and red orbs always circle close to him, too small to look like attacks. He moves as if nothing is worth hurrying for. Do not copy or resemble any existing game or anime character.
+- **Aura:** thin wisps of crimson energy with small green, blue and red flecks, always behind both fighters. Faint at an empty meter and stronger as it fills, with a short burst and a steady brighter glow when full. Reduced flashes halves it and removes the burst.
 - **Poses:** draw simple pixel-art placeholders with a script. Every state and every move's startup, active and recovery needs a clearly different pose. Pictures never decide hitboxes.
 - **Effects:** hit sparks, block sparks, a 2-tick white flash, camera shake on heavy hits, a growing glow during the Collapse Beam windup, and a dark starry background during Event Horizon. The stage and walls do not change.
 - **Screen:** power meters, a combo counter, and a clear sign for who controls the domain and how long is left.

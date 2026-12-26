@@ -48,7 +48,7 @@ Add `--fullscreen` to benchmark in full screen. Rebuild the app before benchmark
 
 Keys for player 1 / player 2: move W A S D / arrows, Light C / `,`, Heavy V / `.`, Dash B / `/`. Throw G / `;`. Down + Light is Low, Down + Heavy is Launcher, Light or Heavy in the air is the air attack. Up again in the air is the double jump, and Dash works once in the air. Special Z / K is Restore (50 meter, once a round), Down + Special is Collapse Beam (50 meter), Super X / L is Event Horizon (100 meter).
 
-Shared keys: 1 2 3 body, hurt and hit boxes, P pause, O step, R new match, Space shockwave, T stress mode, H frame time, F full screen, Esc quit.
+Shared keys: 1 2 3 body, hurt and hit boxes, 4 reduced flashes, P pause, O step, R new match, Space shockwave, T stress mode, H frame time, F full screen, Esc quit.
 
 ## Simulation rules
 

@@ -264,3 +264,14 @@ No rules changed, so `RULES_VERSION` stays 7 and the test matches were not recor
 | Whoever is attacking is drawn in front | Keeps the attack readable when they overlap |
 
 The beam and the Restore glow are still plain stand-ins until part 2.
+
+### Aura
+
+Asked for by the user. Visual only, so no rules changed.
+
+| Decision | Reason |
+| --- | --- |
+| Wisps climb from the outline of the picture being shown, and fade out 9 to 14 pixels from his middle | They follow every pose, but nothing trails from a fist or foot where it could look like an attack |
+| Both auras are drawn before either fighter | Neither can cover a face or a pose |
+| It eases toward the meter instead of jumping, and fades out when he is beaten | Sudden changes would look like a hit |
+| Reduced flashes (key 4) halves it and removes the burst and the slow pulse | The setting was planned for the next part, but the aura needs it now. It is remembered between sessions in `~/Library/Application Support/FightingGame/settings.json`. |

@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-DEFAULTS = {"reduce_flashes": False}
+DEFAULTS = {"reduce_flashes": False, "reduce_shake": False, "mute": False}
 PATH = Path.home() / "Library" / "Application Support" / "FightingGame" / "settings.json"
 
 

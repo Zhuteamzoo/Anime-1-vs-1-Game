@@ -4,12 +4,22 @@ import moderngl
 import pygame
 
 from render.aura import Aura, meter_share
+from render.effects import HEAL_SECONDS, beam_part
 from render.orbs import centre_height, orbs
 from render.particles import FLOOR_Y
 from render.poses import ending_height, ending_pose, pose
 from sim import columns as c
 
 GETTING_UP_ALPHA = 0.6  # they cannot be hit
+OUTLINES = ((1.0, 0.62, 0.30, 1.0), (0.42, 0.78, 1.0, 1.0))  # player 1 and 2, during big effects
+CLEAR = (0.0, 0.0, 0.0, 0.0)
+
+
+def tint(flash: int, heal: float, calm: bool) -> tuple[float, float, float, float]:
+    """White for a moment when hit, or a red warmth that fades after a Restore."""
+    if flash > 0:
+        return (1.0, 1.0, 1.0, 0.25 if calm else 0.92)
+    return (1.0, 0.25, 0.25, 0.45 * heal / HEAL_SECONDS * (0.5 if calm else 1.0))
 
 
 class Fighters:
@@ -28,14 +38,20 @@ class Fighters:
         self.program["u_target"] = self.aura_program["u_target"] = target
         self.aura_program["u_floor"] = self.floor
 
-    def update(self, fighter, rules, seconds: float) -> None:
+    def update(self, fighter, rules, seconds: float, full: bool = False) -> None:
+        """full pretends both meters are full, for stress mode."""
         for aura, f in zip(self.auras, fighter, strict=True):
-            aura.update(meter_share(f, rules), f[c.STATE] == c.DEFEATED, seconds)
+            meter = 1.0 if full else meter_share(f, rules)
+            aura.update(meter, f[c.STATE] == c.DEFEATED, seconds)
 
-    def draw(self, match, shown, camera: int, seconds: float, ended: float, moves, calm) -> None:
-        """shown is the two fighter rows as drawn. seconds runs the orbs. ended is how long the
-        round has been over. calm is the reduced flashes setting."""
-        places = [self._place(match, shown[p], p, camera, ended, moves) for p in range(2)]
+    def places(self, match, shown, camera: int, ended: float, moves) -> list[tuple[str, int, int]]:
+        """Each fighter's picture, and where its anchor goes on screen. ended is how long the
+        round has been over."""
+        return [self._place(match, shown[p], p, camera, ended, moves) for p in range(2)]
+
+    def draw(self, shown, places, seconds: float, moves, effects, outlined: bool, calm) -> None:
+        """shown is the two fighter rows as drawn. seconds runs the orbs. calm is the reduced
+        flashes setting."""
         # Both auras go under both fighters, so neither can hide a face or a pose.
         for p in range(2):
             self._draw_aura(p, shown[p], *places[p], seconds, calm)
@@ -43,12 +59,17 @@ class Fighters:
         for p in sorted(range(2), key=lambda p: shown[p, c.STATE] == c.ATTACK):
             f, (name, x, y) = shown[p], places[p]
             alpha = GETTING_UP_ALPHA if f[c.STATE] == c.GETTING_UP else 1.0
-            around = orbs(f, seconds)
+            # In the beam's windup the orbs have left him to become the beam.
+            around = [] if beam_part(f, moves)[0] else orbs(f, seconds)
             self.sheets[p].use(0)
+            self.program["u_tint"] = self.program["u_outline"] = CLEAR
             for orb, across, up, front in around:
                 if not front:
                     self._frame(self.program, orb, x + round(across), y - round(up), False, 1.0)
+            self.program["u_tint"] = tint(effects.flash[p], effects.heal[p], calm)
+            self.program["u_outline"] = OUTLINES[p] if outlined else CLEAR
             self._frame(self.program, name, x, y, f[c.FACING] < 0, alpha)
+            self.program["u_tint"] = self.program["u_outline"] = CLEAR
             for orb, across, up, front in around:
                 if front:
                     self._frame(self.program, orb, x + round(across), y - round(up), False, 1.0)

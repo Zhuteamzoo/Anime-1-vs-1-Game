@@ -11,12 +11,13 @@ METER_FULL = (1.0, 0.75, 0.25, 1.0)
 NAMES = {c.PLAYER_1: "PLAYER 1", c.PLAYER_2: "PLAYER 2"}
 
 
-def bars(match, fighter, rules):
-    """Rectangles in game pixels. Bars drain toward the middle of the screen."""
+def bars(match, fighter, rules, health):
+    """Rectangles in game pixels. Bars drain toward the middle of the screen. health is what to
+    show, which can trail the real value for a moment after healing."""
     result = []
     for p in range(2):
         left = 8 if p == 0 else GAME_WIDTH - 8 - BAR_WIDTH
-        fill = round(BAR_WIDTH * int(fighter[p, c.HEALTH]) / int(rules[c.R_HEALTH]))
+        fill = round(BAR_WIDTH * health[p] / int(rules[c.R_HEALTH]))
         start = left + BAR_WIDTH - fill if p == 0 else left
         result.append(((left - 1, 7, BAR_WIDTH + 2, 12), (0.85, 0.85, 0.9, 1.0)))
         result.append(((left, 8, BAR_WIDTH, 10), (0.16, 0.08, 0.12, 1.0)))

@@ -1,14 +1,10 @@
-"""Plain rectangles: the debug outlines, the domain shade and simple effects."""
+"""The debug outlines, as plain rectangles."""
 
 from render.particles import FLOOR_Y
 from sim import columns as c
 from sim.combat import can_be_struck, hitbox, hurtbox, is_active
-from sim.movement import body_height
 
 PLAYER_COLORS = ((0.86, 0.42, 0.22), (0.20, 0.55, 0.82))
-WINDUP = (1.0, 0.85, 0.35)
-HEAL_GLOW = (0.35, 1.0, 0.45)
-DOMAIN_SHADE = (0.03, 0.0, 0.10, 0.6)
 BODY_OUTLINE = (1.0, 1.0, 1.0, 1.0)
 HURT_OUTLINE = (0.3, 1.0, 0.4, 1.0)
 HIT_OUTLINE = (1.0, 0.2, 0.2, 1.0)
@@ -28,48 +24,6 @@ def outline(rect, color):
         ((x, y, 1, h), color),
         ((x + w - 1, y, 1, h), color),
     ]
-
-
-def domain_shade(match, fighter, size):
-    """Darkens the stage while a domain is starting or active."""
-    starting = (fighter[:, c.STATE] == c.ATTACK) & (fighter[:, c.MOVE] == c.DOMAIN)
-    if match[c.DOMAIN_OWNER] != c.NOBODY or starting.any():
-        return [((0, 0, *size), DOMAIN_SHADE)]
-    return []
-
-
-def heal_charge(f, moves) -> float:
-    """How far through a Restore windup, from just above 0 to 1, or 0 if not in one."""
-    if f[c.STATE] != c.ATTACK or f[c.MOVE] != c.RESTORE:
-        return 0.0
-    startup = int(moves[f[c.TYPE], c.RESTORE, c.M_STARTUP])
-    tick = int(f[c.STATE_TICK])
-    return (tick + 1) / (startup + 1) if tick <= startup else 0.0
-
-
-def heal_glow(body, charge: float):
-    """Soft green layers around the body that widen and brighten as it charges."""
-    x, y, w, h = body
-    layers = []
-    for spread in (12, 8, 4):
-        grow = round(spread * (0.4 + 0.6 * charge))
-        rect = (x - grow, y - grow, w + 2 * grow, h + grow)  # it stops at the floor
-        layers.append((rect, (*HEAL_GLOW, 0.12 + 0.22 * charge)))
-    return layers
-
-
-def effect_rects(fighter, rules, moves, camera: int):
-    """Plain stand-ins for the beam and the Restore glow, drawn behind the fighters."""
-    result = []
-    for f in fighter:
-        charge = heal_charge(f, moves)
-        if charge > 0:
-            half = int(rules[c.R_BODY_WIDTH]) // 2
-            box = (f[c.X] - half, f[c.X] + half, f[c.Y], f[c.Y] + body_height(f, rules))
-            result += heal_glow(screen_rect(box, camera), charge)
-        if f[c.MOVE] == c.BEAM and is_active(f, moves):
-            result.append((screen_rect(hitbox(f, rules, moves), camera), (*WINDUP, 1.0)))
-    return result
 
 
 def outline_rects(fighter, rules, moves, camera: int, show: set[str]):

@@ -1,0 +1,160 @@
+"""What the effects are doing. Reads the match and its events, and never changes them.
+
+absorb() is called once for every tick, so nothing is lost when several ticks share a frame.
+update() runs once a frame. render/powers.py does the drawing.
+"""
+
+import math
+
+from render.shockwaves import Shockwaves
+from render.sparks import Sparks
+from sim import columns as c
+
+FLASH_TICKS = 2
+HEAL_SECONDS = 0.35
+HEALTH_PER_SECOND = 480.0  # so 120 health fills in the 15 ticks of recovery
+SPLASH_TICKS = 30  # of the frozen opening; the tunnel opens over the rest
+CLOSE_SECONDS = 0.35
+SHAKE_FADE = 9.0  # per second
+CALM_SHAKE = 0.25
+SHAKES = {c.HEAVY: 3.0, c.LAUNCHER: 4.0, c.THROW: 4.0, c.BEAM: 7.0}  # pixels
+WHITE, STRAW, AMBER = (1.0, 1.0, 1.0), (1.0, 0.94, 0.62), (1.0, 0.72, 0.25)
+PALE, SKY = (0.86, 0.95, 1.0), (0.45, 0.75, 1.0)
+GREEN, BLUE, RED = (0.30, 0.90, 0.50), (0.35, 0.60, 1.0), (1.0, 0.32, 0.32)
+HIT_COLORS, BLOCK_COLORS = (WHITE, WHITE, STRAW, AMBER), (PALE, SKY)
+MAGIC = (GREEN, BLUE, RED)
+STRONG = (c.HEAVY, c.LAUNCHER, c.THROW, c.BEAM)
+DUST = ((0.62, 0.58, 0.74), (0.45, 0.42, 0.58))
+
+
+class Effects:
+    def __init__(self):
+        self.sparks = Sparks()
+        self.waves = Shockwaves()
+        self.camera = 0
+        self.reset()
+
+    def reset(self) -> None:
+        """A new match."""
+        self.sparks.clear()
+        self.flash = [0, 0]  # ticks each fighter stays white
+        self.heal = [0.0, 0.0]  # seconds of red warmth left after a Restore
+        self.health = [0.0, 0.0]  # as shown on the bars
+        self.stars: list[list[float]] = []  # x, y, seconds left, size, blocked
+        self.shake, self.clock = 0.0, 0.0
+        self.splash = self.open = 0.0  # Event Horizon, 0 to 1
+        self.domain_x = 0.0  # where it began, on the stage
+        self.domain_on = False
+
+    def absorb(self, events, match, fighter, moves) -> None:
+        """One tick of the match has just been played."""
+        for p in range(2):
+            self.flash[p] = max(self.flash[p] - 1, 0)
+        for event in events:
+            if event[c.E_KIND] == c.NO_EVENT:
+                break
+            self._happened(event)
+        self._follow_domain(match, fighter, moves)
+
+    def _happened(self, event) -> None:
+        kind, player, move = (int(event[i]) for i in (c.E_KIND, c.E_PLAYER, c.E_MOVE))
+        x, y = (int(event[i]) / c.UNITS_PER_PIXEL for i in (c.E_X, c.E_Y))
+        burst = self.sparks.burst
+        if kind in (c.EV_HIT, c.EV_THROW):
+            strong = move in STRONG
+            self.flash[1 - player] = FLASH_TICKS
+            self.shake = max(self.shake, SHAKES.get(move, 0.0))
+            burst(x, y, 34 if strong else 16, 300 if strong else 210, HIT_COLORS, 0.35, size=3)
+            self.stars.append([x, y, 0.11, 15.0 if strong else 9.0, 0.0])
+        elif kind == c.EV_BLOCK:
+            self.shake = max(self.shake, 2.0 if move == c.BEAM else 0.0)
+            burst(x, y, 10, 150, BLOCK_COLORS, 0.25)
+            self.stars.append([x, y, 0.11, 9.0, 1.0])
+        elif kind == c.EV_THROW_CLASH:
+            burst(x, y, 18, 200, (WHITE, PALE), 0.3)
+        elif kind == c.EV_LAUNCH:
+            self.waves.trigger(x - self.camera, 232.0 - y - 28)
+        elif kind == c.EV_KNOCKDOWN:
+            burst(x, 1, 12, 110, DUST, 0.4, angle=math.pi / 2, spread=2.6)
+        elif kind == c.EV_INTERRUPT:
+            colors = {c.RESTORE: (RED, (0.7, 0.1, 0.15)), c.BEAM: (*MAGIC, WHITE)}
+            burst(x, y + (62 if move == c.RESTORE else 34), 36, 230, colors.get(move, MAGIC), 0.5)
+        elif kind == c.EV_HEAL:
+            self.heal[player] = HEAL_SECONDS
+            burst(x, y + 34, 18, 90, (RED, (1.0, 0.6, 0.55)), 0.5, angle=math.pi / 2, spread=2.0)
+        elif kind == c.EV_BEAM_FIRE:
+            self.shake = max(self.shake, 4.0)
+        elif kind == c.EV_DOMAIN_CLASH:
+            burst(x, y + 40, 60, 320, (*MAGIC, WHITE), 0.6)
+
+    def _follow_domain(self, match, fighter, moves) -> None:
+        """How far the opening has got. Once it stops, update() closes it again."""
+        self.domain_on = match[c.DOMAIN_OWNER] != c.NOBODY
+        if self.domain_on:
+            self.splash = self.open = 1.0
+            return
+        for f in fighter:
+            if f[c.STATE] != c.ATTACK or f[c.MOVE] != c.DOMAIN:
+                continue
+            move = moves[f[c.TYPE], c.DOMAIN]
+            if f[c.STATE_TICK] >= move[c.M_STARTUP]:
+                continue  # it has already ended, with the round
+            freeze = int(move[c.M_START_FREEZE])
+            done = freeze - int(match[c.FREEZE]) if f[c.STATE_TICK] == 0 else freeze
+            self.domain_on = True
+            self.domain_x = int(f[c.X]) / c.UNITS_PER_PIXEL
+            self.splash = min(done / SPLASH_TICKS, 1.0)
+            self.open = min(max(done - SPLASH_TICKS, 0) / max(freeze - SPLASH_TICKS, 1), 1.0)
+
+    def update(self, fighter, seconds: float) -> None:
+        self.clock += seconds
+        self.sparks.update(seconds)
+        self.waves.update(seconds)
+        self.shake *= max(1.0 - SHAKE_FADE * seconds, 0.0)
+        for star in self.stars:
+            star[2] -= seconds
+        self.stars = [star for star in self.stars if star[2] > 0]
+        if not self.domain_on:
+            step = seconds / CLOSE_SECONDS
+            self.splash = 0.0
+            self.open = max(self.open - step, 0.0)
+        for p in range(2):
+            self.heal[p] = max(self.heal[p] - seconds, 0.0)
+            real = float(fighter[p, c.HEALTH])
+            # Damage shows at once. Healing fills up smoothly, unless a new round has begun.
+            if real <= self.health[p] or real >= self.health[p] + 200:
+                self.health[p] = real
+            else:
+                self.health[p] = min(self.health[p] + HEALTH_PER_SECOND * seconds, real)
+
+    def shift(self, calm: bool) -> tuple[int, int]:
+        """How far the camera is knocked, in whole pixels. Positions and hitboxes never move."""
+        size = self.shake * (CALM_SHAKE if calm else 1.0)
+        return (
+            round(size * math.sin(self.clock * 71.0)),
+            round(size * 0.6 * math.sin(self.clock * 93.0 + 1.0)),
+        )
+
+
+def beam_part(f, moves) -> tuple[str, float]:
+    """Which part of Collapse Beam a fighter is showing, and how far through it from 0 to 1."""
+    if f[c.STATE] != c.ATTACK or f[c.MOVE] != c.BEAM:
+        return "", 0.0
+    move = moves[f[c.TYPE], c.BEAM]
+    tick, startup, active = int(f[c.STATE_TICK]), int(move[c.M_STARTUP]), int(move[c.M_ACTIVE])
+    nova = startup * 7 // 10
+    if tick < nova:
+        return "spiral", tick / nova
+    if tick < startup:
+        return "nova", (tick - nova) / (startup - nova)
+    if tick < startup + active:
+        return "fire", (tick - startup) / active
+    return "", 0.0
+
+
+def restore_part(f, moves) -> float:
+    """How far through a Restore windup, from just above 0 to 1, or 0 if not in one."""
+    if f[c.STATE] != c.ATTACK or f[c.MOVE] != c.RESTORE:
+        return 0.0
+    startup, tick = int(moves[f[c.TYPE], c.RESTORE, c.M_STARTUP]), int(f[c.STATE_TICK])
+    return (tick + 1) / (startup + 1) if tick <= startup else 0.0

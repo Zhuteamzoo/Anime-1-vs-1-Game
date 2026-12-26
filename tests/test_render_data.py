@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
-from helpers import CONFIG, MOVES, RULES, UNIT, Duel
+from helpers import CONFIG, RULES, UNIT, Duel
 
-from render.boxes import HEAL_GLOW, effect_rects, screen_rect
+from render.boxes import screen_rect
 from render.camera import camera_left
 from render.particles import COUNT, Particles
 from render.shockwaves import DURATION, MAX_WAVES, Shockwaves
@@ -85,20 +85,3 @@ def test_an_opponent_hit_at_the_top_of_a_double_jump_stays_on_screen():
         while duel.b[c.VY] > 0:
             duel.tick()
             assert screen_rect(hurtbox(duel.b, RULES), 0)[1] >= 0
-
-
-def test_a_green_glow_grows_only_while_restore_charges():
-    duel = Duel()
-    duel.a[c.METER] = RULES[c.R_METER_MAX]
-
-    def green():
-        rects = effect_rects(duel.fighter[0], RULES, MOVES, 0)
-        return [rect[2] for rect, color in rects if color[:3] == HEAL_GLOW]
-
-    assert not green()
-    duel.tick(c.IN_SPECIAL)
-    first = green()
-    duel.tick(count=44)
-    assert max(green()) > max(first) > 28
-    duel.tick(count=2)
-    assert duel.a[c.MOVE] == c.RESTORE and not green()

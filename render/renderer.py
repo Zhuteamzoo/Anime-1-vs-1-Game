@@ -3,12 +3,15 @@
 import moderngl
 
 from render import match_hud
-from render.boxes import domain_shade, effect_rects, outline_rects
+from render.boxes import outline_rects
 from render.camera import camera_left
+from render.effects import HIT_COLORS, Effects, beam_part
 from render.fighters import Fighters
 from render.hud import FrameTimes, TextCache
 from render.particles import FLOOR_Y, Particles
-from render.shockwaves import MAX_WAVES, Shockwaves
+from render.powers import Powers, star_rects
+from render.shockwaves import DURATION, MAX_WAVES
+from render.sparks import COUNT
 from render.viewport import GAME_HEIGHT, GAME_WIDTH, fit
 from sim import columns as c
 
@@ -25,13 +28,15 @@ class Renderer:
         self.seconds = 0.0  # runs whatever keeps moving while the rules stand still
         self.ended = 0.0  # how long the round has been over
         self.particles = Particles()
-        self.waves = Shockwaves()
+        self.effects = Effects()
+        self.fountain = 0.0  # seconds of the test fountain still to come
         self.text = TextCache(ctx)
         self.timing = FrameTimes()
         self.viewport = fit(*GAME_SIZE)
         self.stress = False
         self.show_timing = True
         self.reduce_flashes = False
+        self.reduce_shake = False
         self.message, self.message_left = "", 0.0
         self.show_boxes: set[str] = set()
         self.centre = (GAME_WIDTH / 2, FLOOR_Y - 28)
@@ -57,6 +62,12 @@ class Renderer:
             particle_program,
             [(self.particle_buffer, "2f 1f 4f", "in_position", "in_size", "in_color")],
         )
+        self.spark_buffer = ctx.buffer(reserve=COUNT * 28, dynamic=True)
+        self.spark_batch = ctx.vertex_array(
+            particle_program,
+            [(self.spark_buffer, "2f 1f 4f", "in_position", "in_size", "in_color")],
+        )
+        self.powers = Powers(ctx, shaders, GAME_SIZE)
         particle_program["u_game_size"] = GAME_SIZE
         self.background.program["u_floor"] = FLOOR_Y
         self.compose.program["u_scene"] = 0
@@ -82,8 +93,17 @@ class Renderer:
         self.message, self.message_left = message, MESSAGE_SECONDS
 
     def shockwave(self) -> None:
-        self.waves.trigger(*self.centre)
+        """The test effect on the space bar."""
+        self.effects.waves.trigger(*self.centre)
         self.particles.burst(*self.centre)
+        self.fountain = DURATION
+
+    def absorb(self, events, match, fighter, moves) -> None:
+        """Call once after every tick, so no event is missed."""
+        self.effects.absorb(events, match, fighter, moves)
+
+    def reset(self) -> None:
+        self.effects.reset()
 
     def record_time(self, ms: float) -> None:
         self.timing.record(ms)
@@ -104,27 +124,55 @@ class Renderer:
             if self._next_wave <= 0:
                 self._next_wave = STRESS_WAVE_GAP
                 self.shockwave()
+                for x in (x_0, x_1):
+                    self.effects.sparks.burst(x, 40, 34, 300, HIT_COLORS, 0.35, size=3)
+                    self.effects.stars.append([x, 40, 0.11, 15.0, 0.0])
+                self.effects.shake = 7.0
+        effects, calm = self.effects, self.reduce_flashes
+        effects.camera = camera
         if not paused:
-            self.particles.update(seconds)
-            self.waves.update(seconds)
             self.seconds += seconds
-            self.fighters.update(fighter, rules, seconds)
             self.ended = 0.0 if match[c.PHASE] == c.FIGHT else self.ended + seconds
-
+            self.fountain = max(self.fountain - seconds, 0.0)
+            if self.stress or self.fountain > 0:
+                self.particles.update(seconds)
+            effects.update(fighter, seconds)
+            self.fighters.update(fighter, rules, seconds, full=self.stress)
         self.message_left = max(self.message_left - seconds, 0.0)
 
-        effects = self.stress or self.waves.active > 0
-        rects = domain_shade(match, fighter, GAME_SIZE)
-        rects += effect_rects(shown, rules, moves, camera)
-        self._draw_background(rects, camera)
-        self.fighters.draw(
-            match, shown, camera, self.seconds, self.ended, moves, self.reduce_flashes
-        )
+        # Rows whose powers are drawn. Stress mode adds every power for both players at once.
+        casting = [(p, shown[p]) for p in range(2)]
+        if self.stress:
+            effects.domain_on, effects.splash, effects.open = True, 1.0, 1.0
+            casting += self._every_power(shown, moves)
+
+        places = self.fighters.places(match, shown, camera, self.ended, moves)
+        self._draw_background(camera)
+        self.powers.draw_domain(effects, [at[1:] for at in places], camera, self.seconds, calm)
+        for p, f in casting:
+            self.powers.draw_beam(f, *places[p][1:], rules, moves, camera, self.seconds, calm)
+        outlined = effects.open > 0 or effects.splash > 0
+        outlined = outlined or any(beam_part(f, moves)[0] for _, f in casting)
+        self.fighters.draw(shown, places, self.seconds, moves, effects, outlined, calm)
+        for p, f in casting:
+            self.powers.draw_restore(f, *places[p][1:], moves, self.seconds)
         self._draw_rects(outline_rects(shown, rules, moves, camera, self.show_boxes), GAME_SIZE)
-        self._draw_particles(effects)
+        self._draw_rects(star_rects(effects.stars, camera), GAME_SIZE)
+        self._draw_particles(camera)
         self._draw_glow()
-        self._draw_distortion(effects)
+        self._draw_distortion()
         self._draw_to_window(match, fighter, rules, paused, note, pixels)
+
+    def _every_power(self, shown, moves):
+        """Made-up rows that run through every power, only for drawing."""
+        rows = []
+        tick = int(self.seconds * c.TICKS_PER_SECOND)
+        for p in range(2):
+            for move, length in ((c.BEAM, 52), (c.RESTORE, 45)):
+                f = shown[p].copy()
+                f[c.STATE], f[c.MOVE], f[c.STATE_TICK] = c.ATTACK, move, (tick + p * 12) % length
+                rows.append((p, f))
+        return rows
 
     def _draw_rects(self, rects, target_size) -> None:
         program = self.rect.program
@@ -134,7 +182,7 @@ class Renderer:
             program["u_color"] = color
             self.rect.render(moderngl.TRIANGLE_STRIP, vertices=4)
 
-    def _draw_background(self, rects, camera: int) -> None:
+    def _draw_background(self, camera: int) -> None:
         self.scene.use()
         self.ctx.disable(moderngl.BLEND)
         self.background.program["u_camera"] = camera
@@ -142,11 +190,15 @@ class Renderer:
 
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-        self._draw_rects(rects, GAME_SIZE)
 
-    def _draw_particles(self, effects: bool) -> None:
-        if effects:
-            self.ctx.enable(moderngl.PROGRAM_POINT_SIZE)
+    def _draw_particles(self, camera: int) -> None:
+        self.ctx.enable(moderngl.PROGRAM_POINT_SIZE)
+        rows = self.effects.sparks.vertices(camera)
+        if len(rows):
+            self.spark_buffer.orphan()
+            self.spark_buffer.write(rows)
+            self.spark_batch.render(moderngl.POINTS, vertices=len(rows))
+        if self.stress or self.fountain > 0:
             self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE
             self.particle_buffer.orphan()
             self.particle_buffer.write(self.particles.vertices)
@@ -166,13 +218,15 @@ class Renderer:
             self.blur.program["u_step"] = direction
             self.blur.render(moderngl.TRIANGLES, vertices=3)
 
-    def _draw_distortion(self, effects: bool) -> None:
+    def _draw_distortion(self) -> None:
         self.final.use()
         self.scene.color_attachments[0].use(0)
         self.glow_a.color_attachments[0].use(1)
-        self.compose.program["u_waves"].write(self.waves.uniform())
+        self.compose.program["u_waves"].write(self.effects.waves.uniform())
+        across, down = self.effects.shift(self.reduce_shake)
+        self.compose.program["u_shake"] = (across, -down)
         # Fighters should not glow; the glow belongs to the effects.
-        self.compose.program["u_glow_strength"] = 0.9 if effects else 0.0
+        self.compose.program["u_glow_strength"] = 0.9 if self.stress or self.fountain > 0 else 0.0
         self.compose.render(moderngl.TRIANGLES, vertices=3)
 
     def _draw_to_window(self, match, fighter, rules, paused, note, pixels) -> None:
@@ -187,7 +241,7 @@ class Renderer:
 
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-        self._draw_rects(match_hud.bars(match, fighter, rules), GAME_SIZE)
+        self._draw_rects(match_hud.bars(match, fighter, rules, self.effects.health), GAME_SIZE)
         size = (view.width, view.height)
         texts = match_hud.texts(match, fighter, rules, paused, note)
         if self.message_left > 0:
@@ -197,7 +251,9 @@ class Renderer:
             left = centre_x * view.scale - image.width // 2
             self._draw_image(image, (left, top * view.scale, *image.size), size, False)
         if self.show_timing:
-            extra = f"   STRESS {self.waves.active}/{MAX_WAVES} waves" if self.stress else ""
+            extra = (
+                f"   STRESS {self.effects.waves.active}/{MAX_WAVES} waves" if self.stress else ""
+            )
             image = self.text.get(self.timing.label + extra, 11 * view.scale)
             margin = 5 * view.scale
             place = (margin, view.height - margin - image.height, *image.size)

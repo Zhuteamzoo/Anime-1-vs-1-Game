@@ -5,7 +5,7 @@ Plain functions over whole-number arrays, so Numba can compile them later.
 
 from sim import columns as c
 from sim.actions import allowed_moves, choose_action, update_buffer
-from sim.combat import finish_heals, resolve_hits
+from sim.combat import finish_heals, note_beams, resolve_hits
 from sim.domain import cancel_double_start, update_domain
 from sim.events import add_event
 from sim.movement import advance_timers, apply_push, move_by_speed, separate, update_sides
@@ -30,6 +30,7 @@ def fight_tick(match, fighter, buttons_0, buttons_1, rules, moves, events):
     apply_push(fighter, rules)
     separate(fighter, rules, start_0, start_1)
     update_sides(fighter)
+    note_beams(fighter, moves, events)
     resolve_hits(match, fighter, buttons_0, buttons_1, rules, moves, events)
     finish_heals(fighter, rules, moves, events)
     update_domain(match, fighter, rules, moves, events)

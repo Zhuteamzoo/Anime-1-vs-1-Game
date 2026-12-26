@@ -3,7 +3,7 @@
 Change RULES_VERSION whenever a change in sim/ could alter how a fight plays out.
 """
 
-RULES_VERSION = 7
+RULES_VERSION = 8
 TICKS_PER_SECOND = 60
 UNITS_PER_PIXEL = 256
 METER_UNITS = 40  # per point of meter, so 1 per 4 damage and 1 per 5 are both whole
@@ -83,7 +83,8 @@ EVENT_SLOTS = 16  # more than one tick can fill; a test checks this
     EV_DOMAIN_END,
     EV_DOMAIN_CLASH,
     EV_HEAL,  # value: health restored
-) = range(18)
+    EV_BEAM_FIRE,  # the beam's windup is over
+) = range(19)
 
 # PHASE
 FIGHT, PAUSE, OVER = range(3)

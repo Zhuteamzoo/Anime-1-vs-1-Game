@@ -3,6 +3,7 @@
 uniform sampler2D u_scene;
 uniform sampler2D u_glow;
 uniform float u_glow_strength;
+uniform vec2 u_shake;  // the camera knocked aside, in game pixels
 uniform vec4 u_waves[4];  // x, y, radius, strength in game pixels
 in vec2 v_uv;
 out vec4 f_color;
@@ -23,7 +24,7 @@ void main() {
         shift += away / max(distance_out, 1.0) * ring;
         shine += ring;
     }
-    vec2 uv = (pixel - shift) / size;
+    vec2 uv = (pixel - shift + u_shake) / size;
     vec3 color = texture(u_scene, uv).rgb + texture(u_glow, uv).rgb * u_glow_strength;
     f_color = vec4(color + shine * vec3(0.010, 0.013, 0.018), 1.0);
 }

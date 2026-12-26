@@ -64,8 +64,9 @@ def test_wisps_never_climb_past_the_picture():
 def test_settings_are_remembered_and_a_damaged_file_is_ignored(tmp_path):
     path = tmp_path / "new" / "settings.json"
     assert settings.load(path) == settings.DEFAULTS
-    settings.save({"reduce_flashes": True}, path)
-    assert settings.load(path) == {"reduce_flashes": True}
+    chosen = settings.DEFAULTS | {"reduce_flashes": True, "mute": True}
+    settings.save(chosen, path)
+    assert settings.load(path) == chosen
     for bad in ("{", "[]", '{"reduce_flashes": "yes"}'):
         path.write_text(bad)
         assert settings.load(path) == settings.DEFAULTS

@@ -454,7 +454,7 @@ def test_events_are_replaced_each_tick_and_never_fill_the_list():
     print(f"most events in one tick: {most}")
     assert most <= c.EVENT_SLOTS // 2
     rare = {c.EV_THROW_CLASH, c.EV_DOMAIN_CLASH}
-    assert kinds | rare == set(range(1, 18))
+    assert kinds | rare == set(range(1, 19))
 
 
 def test_round_events():

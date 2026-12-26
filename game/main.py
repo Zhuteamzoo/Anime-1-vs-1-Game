@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pygame
 
+from audio.player import VOLUME, Sounds
 from game import controls, replay, resources, settings
 from game.benchmark import Benchmark, write_report
 from game.data_files import load_config
@@ -24,6 +25,11 @@ from sim.tables import build
 TITLE = "Fighting Game Test"
 SKIN = "big_orb_guy"
 MIN_FRAME_SECONDS = 0.004  # stops a hidden window, which has no refresh wait, from spinning
+SETTING_KEYS = {
+    pygame.K_4: ("reduce_flashes", "Reduced flashes"),
+    pygame.K_5: ("reduce_shake", "Reduced shake"),
+    pygame.K_m: ("mute", "Mute"),
+}
 BOX_KEYS = {pygame.K_1: "body", pygame.K_2: "hurt", pygame.K_3: "hit"}
 
 
@@ -50,10 +56,11 @@ class Session:
         self.replay_note = ""  # shown on the match-over screen
         self.recorder = replay.Recorder(self.config, seed)
 
-    def tick(self, buttons: list[int]) -> None:
+    def tick(self, buttons: list[int]) -> bool:
+        """Returns whether anything was played, and so whether there are new events."""
         if self.match[0, c.PHASE] == c.OVER:
             self.previous[:] = self.fighter
-            return
+            return False
         self.previous[:] = self.fighter
         current_round = self.match[0, c.ROUND]
         inputs = np.array([buttons], dtype=np.int64)
@@ -63,6 +70,7 @@ class Session:
         self.recorder.add(buttons, self.match, self.fighter)
         if self.match[0, c.PHASE] == c.OVER and self.save_replays:
             self.save()
+        return True
 
     def save(self) -> None:
         """A failed save is shown on screen instead of ending the game."""
@@ -112,6 +120,11 @@ def main() -> int:
     renderer.stress = args.stress or benchmark is not None
     chosen = dict(settings.DEFAULTS) if automatic else settings.load()
     renderer.reduce_flashes = chosen["reduce_flashes"]
+    renderer.reduce_shake = chosen["reduce_shake"]
+    # Benchmarks and demos do the same work, silently.
+    volume = 0.0 if automatic else VOLUME
+    folder = resources.root() / "skins" / SKIN / "sounds"
+    sounds = Sounds(folder, chosen["mute"], volume)
     if args.boxes:
         renderer.show_boxes = {"body", "hurt", "hit"}
 
@@ -166,10 +179,16 @@ def main() -> int:
                     step_once = paused
                 elif event.key == pygame.K_r:
                     session.restart()
+                    renderer.reset()
+                    sounds.silence()
                     paused = False
-                elif event.key == pygame.K_4:
-                    chosen["reduce_flashes"] = renderer.reduce_flashes = not renderer.reduce_flashes
-                    renderer.say(f"Reduced flashes {'on' if renderer.reduce_flashes else 'off'}")
+                elif event.key in SETTING_KEYS:
+                    name, label = SETTING_KEYS[event.key]
+                    chosen[name] = not chosen[name]
+                    renderer.reduce_flashes = chosen["reduce_flashes"]
+                    renderer.reduce_shake = chosen["reduce_shake"]
+                    sounds.set_muted(chosen["mute"])
+                    renderer.say(f"{label} {'on' if chosen[name] else 'off'}")
                     if not automatic:
                         settings.save(chosen)
                 elif event.key in BOX_KEYS:
@@ -182,8 +201,13 @@ def main() -> int:
             ticks = 1 if step_once else 0
         if automatic and session.match[0, c.PHASE] == c.OVER:
             session.restart()
+            renderer.reset()
         for _ in range(ticks):
-            session.tick(buttons())
+            if session.tick(buttons()):
+                renderer.absorb(
+                    session.events[0], session.match[0], session.fighter[0], session.moves
+                )
+                sounds.absorb(session.events[0])
         logic_done = now()
 
         renderer.draw(

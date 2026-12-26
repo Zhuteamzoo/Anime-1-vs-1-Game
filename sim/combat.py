@@ -220,6 +220,18 @@ def clash(match, fighter, x, y, rules, moves, events):
     add_event(events, c.EV_THROW_CLASH, 0, c.THROW, 0, x, y)
 
 
+def note_beams(fighter, moves, events):
+    """Tells effects and sound that a beam is firing. The rules never read it."""
+    for p in range(2):
+        f = fighter[p]
+        if (
+            f[c.STATE] == c.ATTACK
+            and f[c.MOVE] == c.BEAM
+            and f[c.STATE_TICK] == moves[f[c.TYPE], c.BEAM, c.M_STARTUP]
+        ):
+            add_fighter_event(events, c.EV_BEAM_FIRE, p, f)
+
+
 def finish_heals(fighter, rules, moves, events):
     """After hits, so a hit on the last tick of the windup still stops it."""
     for p in range(2):

@@ -90,7 +90,7 @@
           "startup": 30, "active": 1, "recovery": 10, "damage": 0, "reach": 0,
           "bottom": 0, "top": 56, "hit_stun": 0, "block_stun": 0, "push": 0,
           "hitstop": 0, "launch_speed": 0, "guard": "none",
-          "meter_cost": 100, "start_freeze": 30,
+          "meter_cost": 100, "start_freeze": 90,
           "cancels": []
         }
       }

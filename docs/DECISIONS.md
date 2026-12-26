@@ -275,3 +275,19 @@ Asked for by the user. Visual only, so no rules changed.
 | Both auras are drawn before either fighter | Neither can cover a face or a pose |
 | It eases toward the meter instead of jumping, and fades out when he is beaten | Sudden changes would look like a hit |
 | Reduced flashes (key 4) halves it and removes the burst and the slow pulse | The setting was planned for the next part, but the aura needs it now. It is remembered between sessions in `~/Library/Application Support/FightingGame/settings.json`. |
+
+### Part 2: powers, hit effects, sound and settings
+
+`RULES_VERSION` is now 8 and the 100 test matches were recorded again, because Event Horizon's opening freeze is longer. The full combo search was not run.
+
+| Decision | Reason |
+| --- | --- |
+| Event Horizon's opening freeze is 90 ticks, up from 30 | The user asked for it, to give the splash and the tunnel time to be seen. No other timing or rule changed. |
+| A new event says when the beam fires | The picture and sound need the exact tick. The rules never read it. |
+| The beam and tunnel are drawn behind both fighters, and the tunnel is darker around them | Fighters stay readable |
+| Firing the beam shakes the camera but makes no shockwave | The shockwave bent the picture of whoever fired |
+| On-screen text has a dark edge | The round timer vanished against the white splash |
+| Reduced flashes turns the white splash and the supernova gray; reduced shake keeps a quarter of the shake | Both effects still show what is happening |
+| Sounds are written by `tools/make_sounds.py`; a sound plays at most once per tick, and an interrupted power's charging sound stops | Nothing is downloaded, and two hits at once are not twice as loud |
+| Stress mode (T, and every benchmark) now draws every power for both players with full auras, on top of its 2,000 particles and shockwaves | It is heavier than any real fight, so passing it covers them all |
+| Benchmarks and demos run silently | They do the same sound work at zero volume |

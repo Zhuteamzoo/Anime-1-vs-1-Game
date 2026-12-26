@@ -207,7 +207,7 @@ Background → fighters → particles and slashes → glow → distortion and fl
 | Shockwave | Launchers, supers | Shader that bends the picture outward |
 | Hit flash | Every hit | Fighter turns white for 2 ticks |
 | Screen shake | Heavy hits, supers | Camera only; never moves hitboxes |
-| Super freeze | Supers | Fight pauses for 30 ticks with a dark background |
+| Super freeze | Supers | Fight pauses for 90 ticks while the background changes |
 
 - **Write shaders for OpenGL 3.3.** macOS [stops at OpenGL 4.1 and has no compute shaders](https://docs.unity.com/en-us/engine/6000.6/manual/platform-specific/cross-platform-features/graphics-apis/open-glcore-details), so avoid tutorials that rely on them for particles.
 - **Performance limit:** drawing plus logic must finish within 12 ms per frame, leaving headroom inside the 16.7 ms that 60 FPS allows.

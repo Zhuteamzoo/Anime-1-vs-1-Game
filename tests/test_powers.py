@@ -168,11 +168,11 @@ def test_a_hit_in_the_windup_stops_it_and_the_meter_is_lost(power):
 # Event Horizon
 
 
-def test_domain_starts_with_a_30_tick_freeze_then_a_30_tick_windup():
+def test_domain_starts_with_a_90_tick_freeze_then_a_30_tick_windup():
     duel = ready()
     duel.tick(DOMAIN)
     assert duel.a[c.METER] == 0
-    assert duel.thaw() == 30
+    assert duel.thaw() == 90
     assert duel.a[c.STATE_TICK] == 0
     for _ in range(29):
         duel.tick()

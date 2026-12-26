@@ -56,6 +56,7 @@ class Renderer:
         )
         self.rect = ctx.vertex_array(ctx.program(shaders["sprite.vert"], shaders["rect.frag"]), [])
         self.fighters = Fighters(ctx, shaders, skin, GAME_SIZE)
+        ctx.enable(moderngl.PROGRAM_POINT_SIZE)
         self.particle_buffer = ctx.buffer(reserve=self.particles.vertices.nbytes, dynamic=True)
         particle_program = ctx.program(shaders["particle.vert"], shaders["particle.frag"])
         self.particle_batch = ctx.vertex_array(
@@ -136,6 +137,8 @@ class Renderer:
             self.fountain = max(self.fountain - seconds, 0.0)
             if self.stress or self.fountain > 0:
                 self.particles.update(seconds)
+            if self.stress:
+                effects.domain_on, effects.splash, effects.open = True, 1.0, 1.0
             effects.update(fighter, seconds)
             self.fighters.update(fighter, rules, seconds, full=self.stress)
         self.message_left = max(self.message_left - seconds, 0.0)
@@ -143,12 +146,12 @@ class Renderer:
         # Rows whose powers are drawn. Stress mode adds every power for both players at once.
         casting = [(p, shown[p]) for p in range(2)]
         if self.stress:
-            effects.domain_on, effects.splash, effects.open = True, 1.0, 1.0
             casting += self._every_power(shown, moves)
 
         places = self.fighters.places(match, shown, camera, self.ended, moves)
         self._draw_background(camera)
         self.powers.draw_domain(effects, [at[1:] for at in places], camera, self.seconds, calm)
+        self._draw_specks(effects.pull.vertices())
         for p, f in casting:
             self.powers.draw_beam(f, *places[p][1:], rules, moves, camera, self.seconds, calm)
         outlined = effects.open > 0 or effects.splash > 0
@@ -192,18 +195,21 @@ class Renderer:
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
     def _draw_particles(self, camera: int) -> None:
-        self.ctx.enable(moderngl.PROGRAM_POINT_SIZE)
-        rows = self.effects.sparks.vertices(camera)
-        if len(rows):
-            self.spark_buffer.orphan()
-            self.spark_buffer.write(rows)
-            self.spark_batch.render(moderngl.POINTS, vertices=len(rows))
+        self._draw_specks(self.effects.sparks.vertices(camera))
         if self.stress or self.fountain > 0:
             self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE
             self.particle_buffer.orphan()
             self.particle_buffer.write(self.particles.vertices)
-            self.particle_batch.render(moderngl.POINTS)
+            # Never more than 2,000 live particles of every kind together.
+            others = int((self.effects.sparks.life > 0).sum() + self.effects.pull.alive.sum())
+            self.particle_batch.render(moderngl.POINTS, vertices=self.particles.count - others)
         self.ctx.disable(moderngl.BLEND)
+
+    def _draw_specks(self, rows) -> None:
+        if len(rows):
+            self.spark_buffer.orphan()
+            self.spark_buffer.write(rows)
+            self.spark_batch.render(moderngl.POINTS, vertices=len(rows))
 
     def _draw_glow(self) -> None:
         self.glow_a.use()

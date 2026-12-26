@@ -50,7 +50,7 @@ def texts(match, fighter, rules, paused: bool, note: str = ""):
     owner = int(match[c.DOMAIN_OWNER])
     if owner != c.NOBODY:
         left = int(match[c.DOMAIN_LEFT]) / c.TICKS_PER_SECOND
-        result.append((f"{NAMES[owner]} DOMAIN  {left:.1f}", GAME_WIDTH // 2, 46, 16))
+        result.append((f"{NAMES[owner]} DOMAIN  {left:.1f}", GAME_WIDTH // 2, 30, 16))
     phase, last = int(match[c.PHASE]), int(match[c.ROUND_RESULT])
     message = ""
     if phase == c.PAUSE:

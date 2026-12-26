@@ -6,6 +6,8 @@ update() runs once a frame. render/powers.py does the drawing.
 
 import math
 
+from render.particles import FLOOR_Y
+from render.pull import HOLE, Pull
 from render.shockwaves import Shockwaves
 from render.sparks import Sparks
 from sim import columns as c
@@ -15,6 +17,7 @@ HEAL_SECONDS = 0.35
 HEALTH_PER_SECOND = 480.0  # so 120 health fills in the 15 ticks of recovery
 SPLASH_TICKS = 30  # of the frozen opening; the tunnel opens over the rest
 CLOSE_SECONDS = 0.35
+ARRIVED = 0.85  # how open it is when the black hole starts to draw things in
 SHAKE_FADE = 9.0  # per second
 CALM_SHAKE = 0.25
 SHAKES = {c.HEAVY: 3.0, c.LAUNCHER: 4.0, c.THROW: 4.0, c.BEAM: 7.0}  # pixels
@@ -30,6 +33,7 @@ DUST = ((0.62, 0.58, 0.74), (0.45, 0.42, 0.58))
 class Effects:
     def __init__(self):
         self.sparks = Sparks()
+        self.pull = Pull()
         self.waves = Shockwaves()
         self.camera = 0
         self.reset()
@@ -37,6 +41,7 @@ class Effects:
     def reset(self) -> None:
         """A new match."""
         self.sparks.clear()
+        self.pull.clear()
         self.flash = [0, 0]  # ticks each fighter stays white
         self.heal = [0.0, 0.0]  # seconds of red warmth left after a Restore
         self.health = [0.0, 0.0]  # as shown on the bars
@@ -105,6 +110,10 @@ class Effects:
             self.domain_x = int(f[c.X]) / c.UNITS_PER_PIXEL
             self.splash = min(done / SPLASH_TICKS, 1.0)
             self.open = min(max(done - SPLASH_TICKS, 0) / max(freeze - SPLASH_TICKS, 1), 1.0)
+            if done == SPLASH_TICKS // 4:  # the paint lands
+                self.shake = max(self.shake, 4.0)
+            elif 0 < self.open < ARRIVED:  # rushing through the tunnel
+                self.shake = max(self.shake, 1.4)
 
     def update(self, fighter, seconds: float) -> None:
         self.clock += seconds
@@ -117,7 +126,15 @@ class Effects:
         if not self.domain_on:
             step = seconds / CLOSE_SECONDS
             self.splash = 0.0
+            if 0 < self.open <= step:  # the last of it has fallen in
+                self.shake = max(self.shake, 6.0)
+                self.pull.clear()
+                self.waves.trigger(*HOLE)
+                self.sparks.burst(
+                    self.camera + HOLE[0], FLOOR_Y - HOLE[1], 90, 420, (*MAGIC, WHITE), 0.6, size=3
+                )
             self.open = max(self.open - step, 0.0)
+        self.pull.update(seconds, self.camera, self.domain_on and self.open >= ARRIVED)
         for p in range(2):
             self.heal[p] = max(self.heal[p] - seconds, 0.0)
             real = float(fighter[p, c.HEALTH])

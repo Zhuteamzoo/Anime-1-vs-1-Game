@@ -291,3 +291,15 @@ Asked for by the user. Visual only, so no rules changed.
 | Sounds are written by `tools/make_sounds.py`; a sound plays at most once per tick, and an interrupted power's charging sound stops | Nothing is downloaded, and two hits at once are not twice as loud |
 | Stress mode (T, and every benchmark) now draws every power for both players with full auras, on top of its 2,000 particles and shockwaves | It is heavier than any real fight, so passing it covers them all |
 | Benchmarks and demos run silently | They do the same sound work at zero volume |
+
+### Part 3: stronger powers
+
+The user found the powers too weak and asked for each to be redone. Drawing only: rules, timings and `RULES_VERSION` are unchanged.
+
+**Event Horizon** (approved)
+
+| Decision | Reason |
+| --- | --- |
+| The shader follows each ray of light as it bends around the hole | The stars and the far side of the disk then curve correctly by themselves |
+| Dust and debris are 340 particles of their own; the stress fountain gives up that many | The user set a cap of 2,000 live particles in all |
+| The domain timer is higher up | It crossed the middle of the black hole |

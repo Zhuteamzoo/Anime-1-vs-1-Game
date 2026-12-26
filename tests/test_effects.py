@@ -7,6 +7,9 @@ import pytest
 from helpers import MOVES, RULES, Duel
 
 from render.effects import CLOSE_SECONDS, FLASH_TICKS, Effects, beam_part, restore_part
+from render.pull import COUNT as PULLED
+from render.pull import HOLE
+from render.sparks import COUNT as SPARKS
 from sim import columns as c
 
 FRAME = 1 / 60
@@ -233,3 +236,33 @@ def test_no_sound_output_is_not_an_error(monkeypatch, tmp_path):
     d.tick(c.IN_LIGHT)
     silent.absorb(d.events[0])
     silent.set_muted(True)
+
+
+def test_the_black_hole_draws_specks_in_and_takes_them_all_when_it_collapses():
+    d = Watched(gap=120)
+    pull = d.effects.pull
+    d.tick(c.IN_SUPER)
+    while d.effects.open < 0.8:
+        assert not pull.alive.any()
+        d.frame()
+    d.until(c.EV_DOMAIN_START)
+    d.frame(count=90)
+    assert len(pull.vertices()) > 250
+    before, alive = pull.position.copy(), pull.alive & (pull.age > 0.1)
+    d.frame()
+    assert np.all(far_from_hole(pull.position)[alive] <= far_from_hole(before)[alive] + 0.01)
+    d.until(c.EV_DOMAIN_END, limit=400)
+    waves = d.effects.waves.active
+    while d.effects.open > 0:
+        assert d.effects.waves.active == waves
+        d.frame()
+    assert d.effects.waves.active == waves + 1
+    assert not pull.alive.any()
+
+
+def far_from_hole(position):
+    return np.hypot(*(position - HOLE).T)
+
+
+def test_live_particles_leave_room_under_the_cap():
+    assert SPARKS + PULLED <= 1000  # the stress fountain fills what is left of 2,000

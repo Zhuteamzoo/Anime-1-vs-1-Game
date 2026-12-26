@@ -11,6 +11,19 @@ A 2D pixel-art fighter in Python for Apple silicon Macs. The full plan is in `do
 - Commit after each passing check.
 - Use original art, names and characters only. Nothing from Nintendo or any anime.
 
+## Testing while we tune
+
+This section overrides the testing requirements in `docs/MILESTONE-2.md` until the user says otherwise.
+
+- After each change, run only Ruff and the normal tests.
+- Do not run the full combo search unless the user asks.
+- Record the 100 test replays again only when a rule change breaks them.
+- Do not run benchmarks unless the user asks.
+- If a check is taking more than 5 minutes, stop it and tell the user.
+- Always say which checks were skipped.
+
+**Full combo search status:** not passed for the double jump with Pull (`11b4da1`, stopped early). It passed once with the double jump, after Restore replaced Pull (`f2bc655`: strongest 314, ceiling 359). It has not passed since the air dash was added: it was stopped unfinished at the 5-minute limit.
+
 ## Commands
 
 uv lives in `~/.local/bin`, which may not be on the PATH. Run everything from the project folder.

@@ -29,6 +29,7 @@
   "knockdown": { "down_ticks": 30, "get_up_ticks": 12, "push_ticks": 20 },
   "throw_clash_push": 30,
   "meter": { "max": 100, "damage_dealt_per_point": 8, "damage_taken_per_point": 10 },
+  "domain_ticks": 180,
   "fighters": [
     {
       "moves": {
@@ -36,19 +37,19 @@
           "startup": 5, "active": 3, "recovery": 9, "damage": 40, "reach": 26,
           "bottom": 28, "top": 40, "hit_stun": 15, "block_stun": 10, "push": 12,
           "hitstop": 6, "launch_speed": 0, "guard": "any",
-          "cancels": ["low", "heavy", "launcher"]
+          "cancels": ["low", "heavy", "launcher", "pull", "beam", "domain"]
         },
         "heavy": {
           "startup": 12, "active": 4, "recovery": 20, "damage": 90, "reach": 36,
           "bottom": 24, "top": 44, "hit_stun": 25, "block_stun": 16, "push": 24,
           "hitstop": 10, "launch_speed": 0, "guard": "any",
-          "cancels": ["launcher"]
+          "cancels": ["launcher", "pull", "beam", "domain"]
         },
         "low": {
           "startup": 7, "active": 3, "recovery": 13, "damage": 50, "reach": 30,
           "bottom": 0, "top": 14, "hit_stun": 17, "block_stun": 11, "push": 16,
           "hitstop": 6, "launch_speed": 0, "guard": "crouch",
-          "cancels": ["heavy", "launcher"]
+          "cancels": ["heavy", "launcher", "pull", "beam", "domain"]
         },
         "launcher": {
           "startup": 10, "active": 4, "recovery": 26, "damage": 70, "reach": 26,
@@ -66,6 +67,27 @@
           "startup": 6, "active": 2, "recovery": 28, "damage": 100, "reach": 20,
           "bottom": 0, "top": 56, "hit_stun": 0, "block_stun": 0, "push": 60,
           "hitstop": 6, "launch_speed": 0, "guard": "none",
+          "cancels": []
+        },
+        "pull": {
+          "startup": 16, "active": 6, "recovery": 24, "damage": 40, "reach": 160,
+          "bottom": 10, "top": 40, "hit_stun": 36, "block_stun": 12, "push": -80,
+          "hitstop": 6, "launch_speed": 0, "guard": "any",
+          "repeat_hit_stun": 20, "block_push": 0,
+          "cancels": []
+        },
+        "beam": {
+          "startup": 40, "active": 12, "recovery": 30, "damage": 250, "reach": 440,
+          "bottom": 16, "top": 44, "hit_stun": 30, "block_stun": 24, "push": 40,
+          "hitstop": 16, "launch_speed": 0, "guard": "any",
+          "meter_cost": 50,
+          "cancels": []
+        },
+        "domain": {
+          "startup": 30, "active": 1, "recovery": 10, "damage": 0, "reach": 0,
+          "bottom": 0, "top": 56, "hit_stun": 0, "block_stun": 0, "push": 0,
+          "hitstop": 0, "launch_speed": 0, "guard": "none",
+          "meter_cost": 100, "start_freeze": 30,
           "cancels": []
         }
       }

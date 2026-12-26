@@ -143,3 +143,37 @@ Pushback can carry the opponent out of reach during longer combos. Measured from
 - The air part is sampled (200 of 27,342 launches, in steps of 2 to 4 ticks), so a real combo could be stronger than 314, but not above 359.
 
 One tick for one match averages 0.023 ms (limit 2 ms). The 12 ms frame benchmark has not been run for this stage.
+
+## Milestone 2, stage 2: powers (25 December 2026)
+
+The user approved stage 1 as playing well. `RULES_VERSION` is now 3, and the 100 test matches were recorded again with the powers in use.
+
+Pull has 36 hit stun the first time it hits in a combo and 20 after that, as approved. By test, the opponent recovers 7 ticks after Big Orb Guy the first time and 9 ticks before Big Orb Guy the second time.
+
+### Rule choices
+
+| Decision | Reason |
+| --- | --- |
+| Pull's 80 pixels are spread over its hit stun and stop on touching | Otherwise a close Pull would shove Big Orb Guy backwards |
+| Event Horizon freezes the fight for 30 ticks, then has a 30-tick windup | The opponent needs a moment when a hit can stop it |
+| Super also does nothing while the other fighter's Event Horizon is winding up | Only one domain at a time. Pressing on the same tick is the one exception: both cancel and both pay. |
+| Attacks already started inside a domain finish, but cannot cancel into another attack | A cancel starts a new attack. Launcher into a jump still works, because it is movement. |
+| The domain timer stops during hitstop | The whole fight freezes |
+| A press that cannot be paid for does nothing | It never turns into a cheaper move |
+| The opponent still gains meter from damage taken inside a domain | The brief stops only the user's gain |
+
+Light into Pull is a real cancel but not a real combo: the opponent can block it with one tick to spare. Collapse Beam and Event Horizon cannot combo from any hit, because their windups are longer than any stun.
+
+A forgiving input window, turning a Heavy into a Launcher if Down arrives up to 4 ticks late, was suggested but has not been approved or built.
+
+### Combo search result
+
+84 starting places, 4 minutes 39 seconds.
+
+- **Strongest combo found: 362 damage**, against an opponent at the wall: jumping air attack, Low, Heavy, Pull, Light, Heavy, Launcher, jumping air attack, Low, Heavy.
+- **Ceiling: 383.** The limit is 500.
+- **No endless combo.** A test confirms that the search does report one if the second Pull keeps its full 36 hit stun.
+- **Strongest ground combo with a second Pull: 302.** The second Pull connects and the combo ends there.
+- As in stage 1, the air part is sampled, so a real combo could beat 362, but not 383.
+
+The first version of this search was stopped after 58 minutes. It replayed everything after a state each time it reached that state with more damage. It now plays each state once and adds damage up afterwards. It also treats mirror images as equal, and ignores a wall when nobody can still be moved into it, which is exact to within 1/256 pixel. No moves or starting places were removed. Tests compare the shortcuts with the full search on smaller move data and get the same answers.

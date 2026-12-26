@@ -23,6 +23,8 @@ def finish_tick(match, fighter, rules, events):
     else:
         result = c.DRAW
     match[c.ROUND_RESULT] = result
+    match[c.DOMAIN_OWNER] = c.NOBODY  # a domain ends with the round
+    match[c.DOMAIN_LEFT] = 0
     add_event(events, c.EV_ROUND_END, 0, c.NO_MOVE, result, 0, 0)
 
     if match[c.WINS_1] >= rules[c.R_WINS_NEEDED] or match[c.WINS_2] >= rules[c.R_WINS_NEEDED]:

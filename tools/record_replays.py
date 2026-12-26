@@ -25,8 +25,9 @@ ATTACKS = [
     c.IN_THROW,
 ]
 JUMPS = [c.IN_UP, c.IN_UP | c.IN_LEFT, c.IN_UP | c.IN_RIGHT]
-BUTTONS = c.IN_LIGHT | c.IN_HEAVY | c.IN_THROW
-ANYTHING = [0, c.IN_LEFT, c.IN_RIGHT, c.IN_DOWN, c.IN_DASH, *JUMPS, *ATTACKS]
+POWERS = [c.IN_SPECIAL, c.IN_DOWN | c.IN_SPECIAL, c.IN_SUPER]
+BUTTONS = c.IN_LIGHT | c.IN_HEAVY | c.IN_THROW | c.IN_SPECIAL | c.IN_SUPER
+ANYTHING = [0, c.IN_LEFT, c.IN_RIGHT, c.IN_DOWN, c.IN_DASH, *JUMPS, *ATTACKS, *POWERS]
 
 
 class Player:
@@ -63,7 +64,9 @@ class Player:
         # brawl, turtle's attacker and mirror
         self.left = min(self.left, 8)
         if not near:
-            return toward if roll < 0.85 else toward | c.IN_DASH
+            if roll < 0.7:
+                return toward
+            return POWERS[self.rng.integers(3)] if roll < 0.85 else toward | c.IN_DASH
         if roll < 0.7:
             return attack
         return away if roll < 0.8 else (toward | c.IN_UP if roll < 0.9 else 0)

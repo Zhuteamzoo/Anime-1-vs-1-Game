@@ -74,17 +74,23 @@ class Move(Strict):
     startup: Count
     active: Count
     recovery: Whole  # 0 for the air attack, which recovers by landing
-    damage: Count
-    reach: Count
+    damage: Whole
+    reach: Whole
     bottom: int
     top: Count
     hit_stun: Whole  # 0 for launches and throws, which knock down instead
     block_stun: Whole
-    push: Count
-    hitstop: Count
+    push: int  # negative drags toward the attacker
+    hitstop: Whole
     launch_speed: Annotated[float, Field(ge=0)]
     guard: Literal["any", "crouch", "stand", "none"]
-    cancels: list[Literal["light", "heavy", "low", "launcher", "throw", "jump"]]
+    cancels: list[
+        Literal["light", "heavy", "low", "launcher", "throw", "pull", "beam", "domain", "jump"]
+    ]
+    repeat_hit_stun: Count | None = None  # if it has already hit in this combo
+    block_push: Whole | None = None
+    meter_cost: Count | None = None
+    start_freeze: Count | None = None
 
     @model_validator(mode="after")
     def makes_sense(self):
@@ -102,10 +108,13 @@ class Moves(Strict):
     launcher: Move
     air: Move
     throw: Move
+    pull: Move
+    beam: Move
+    domain: Move
 
     @model_validator(mode="after")
     def hits_do_something(self):
-        for name in ("light", "heavy", "low", "launcher", "air"):
+        for name in ("light", "heavy", "low", "launcher", "air", "pull", "beam"):
             move = getattr(self, name)
             if (move.hit_stun == 0) != (move.launch_speed > 0):
                 raise ValueError(f"{name} must either stun or launch")
@@ -127,6 +136,7 @@ class Combat(Strict):
     knockdown: Knockdown
     throw_clash_push: Count
     meter: Meter
+    domain_ticks: Count
     fighters: Annotated[list[Fighter], Field(min_length=1)]
 
     @model_validator(mode="after")
@@ -135,6 +145,10 @@ class Combat(Strict):
             raise ValueError("start gap must be wider than a body and within the separation limit")
         if self.stage.max_separation + self.body.width > min(self.stage.width, 480):
             raise ValueError("both fighters must fit on one screen")
+        for fighter in self.fighters:
+            for move in vars(fighter.moves).values():
+                if (move.meter_cost or 0) > self.meter.max:
+                    raise ValueError("a move cannot cost more than a full meter")
         return self
 
 

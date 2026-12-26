@@ -29,5 +29,8 @@ The command needs [uv](https://docs.astral.sh/uv/) 0.14.0. To set up the project
 | Heavy attack | V | `.` |
 | Dash | B | `/` |
 | Throw | G | `;` |
+| Pull | Z | K |
+| Collapse Beam, half a meter | S + Z | Down + K |
+| Event Horizon, a full meter | X | L |
 
-Hold Down with Light for a low attack, or with Heavy for a launcher. Light or Heavy in the air is an air attack. Hold away from the opponent to block. Press P to pause, R for a new match, F for full screen and Esc to quit.
+Hold Down with Light for a low attack, or with Heavy for a launcher. Light or Heavy in the air is an air attack. Hold away from the opponent to block. The power meter under the health bar fills as you deal and take damage, and carries over between rounds. Press P to pause, R for a new match, F for full screen and Esc to quit.

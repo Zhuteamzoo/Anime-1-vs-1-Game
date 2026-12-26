@@ -27,6 +27,8 @@ def bars(match, fighter, rules):
         start = meter_left if p == 0 else meter_left + METER_WIDTH - fill
         result.append(((meter_left, 22, METER_WIDTH, 5), (0.16, 0.12, 0.2, 1.0)))
         result.append(((start, 22, fill, 5), METER_FULL if full else METER_COLOR))
+        half = meter_left + METER_WIDTH // 2  # enough for the beam
+        result.append(((half, 21, 1, 7), (1.0, 1.0, 1.0, 0.8)))
         wins = int(match[c.WINS_1 + p])
         for i in range(int(rules[c.R_WINS_NEEDED])):
             x = left + BAR_WIDTH - 8 - i * 11 if p == 0 else left + i * 11
@@ -44,6 +46,10 @@ def texts(match, fighter, rules, paused: bool, note: str = ""):
         if hits > 1:
             label = f"{hits} hits  {int(fighter[1 - p, c.COMBO_DAMAGE])}"
             result.append((label, 60 if p == 0 else GAME_WIDTH - 60, 40, 16))
+    owner = int(match[c.DOMAIN_OWNER])
+    if owner != c.NOBODY:
+        left = int(match[c.DOMAIN_LEFT]) / c.TICKS_PER_SECOND
+        result.append((f"{NAMES[owner]} DOMAIN  {left:.1f}", GAME_WIDTH // 2, 46, 16))
     phase, last = int(match[c.PHASE]), int(match[c.ROUND_RESULT])
     message = ""
     if phase == c.PAUSE:

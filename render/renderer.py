@@ -3,7 +3,7 @@
 import moderngl
 
 from render import match_hud
-from render.boxes import fighter_rects
+from render.boxes import domain_shade, fighter_rects
 from render.camera import camera_left
 from render.hud import FrameTimes, TextCache
 from render.particles import FLOOR_Y, Particles
@@ -98,9 +98,9 @@ class Renderer:
             self.waves.update(seconds)
 
         effects = self.stress or self.waves.active > 0
-        self._draw_scene(
-            fighter_rects(shown, rules, moves, camera, self.show_boxes), camera, effects
-        )
+        rects = domain_shade(match, fighter, GAME_SIZE)
+        rects += fighter_rects(shown, rules, moves, camera, self.show_boxes)
+        self._draw_scene(rects, camera, effects)
         self._draw_glow()
         self._draw_distortion(effects)
         self._draw_to_window(match, fighter, rules, paused, note, pixels)

@@ -11,6 +11,9 @@ MOVE_NUMBERS = {
     "launcher": c.LAUNCHER,
     "air": c.AIR,
     "throw": c.THROW,
+    "pull": c.PULL,
+    "beam": c.BEAM,
+    "domain": c.DOMAIN,
 }
 CANCEL_BITS = MOVE_NUMBERS | {"jump": c.CANCEL_JUMP}
 GUARDS = {
@@ -73,6 +76,7 @@ def build_rules(config: dict) -> np.ndarray:
     rules[c.R_METER_MAX] = meter["max"] * c.METER_UNITS
     rules[c.R_METER_DEALT] = meter_per_damage(meter["damage_dealt_per_point"])
     rules[c.R_METER_TAKEN] = meter_per_damage(meter["damage_taken_per_point"])
+    rules[c.R_DOMAIN_TICKS] = config["domain_ticks"]
     return rules
 
 
@@ -91,10 +95,14 @@ def build(config: dict) -> tuple[np.ndarray, np.ndarray]:
             row[c.M_BOTTOM] = to_units(data["bottom"])
             row[c.M_TOP] = to_units(data["top"])
             row[c.M_HIT_STUN] = data["hit_stun"]
+            row[c.M_REPEAT_STUN] = data.get("repeat_hit_stun", data["hit_stun"])
             row[c.M_BLOCK_STUN] = data["block_stun"]
             row[c.M_PUSH] = to_units(data["push"])
+            row[c.M_BLOCK_PUSH] = to_units(data.get("block_push", data["push"]))
             row[c.M_HITSTOP] = data["hitstop"]
             row[c.M_LAUNCH] = to_units(data["launch_speed"])
             row[c.M_GUARD] = GUARDS[data["guard"]]
             row[c.M_CANCELS] = sum(1 << CANCEL_BITS[into] for into in data["cancels"])
+            row[c.M_COST] = data.get("meter_cost", 0) * c.METER_UNITS
+            row[c.M_START_FREEZE] = data.get("start_freeze", 0)
     return build_rules(config), moves

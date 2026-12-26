@@ -26,6 +26,8 @@ def reset_round(match, fighter, rules):
     match[c.TIMER] = rules[c.R_ROUND_TICKS]
     match[c.PAUSE_LEFT] = 0
     match[c.FREEZE] = 0
+    match[c.DOMAIN_OWNER] = c.NOBODY
+    match[c.DOMAIN_LEFT] = 0
     match[c.PHASE] = c.FIGHT
 
 

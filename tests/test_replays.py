@@ -34,7 +34,8 @@ def test_100_recorded_matches_replay_exactly_in_fresh_processes():
     assert total["with_blocks"] >= 5
     assert total["with_timeout"] >= 5
     assert total["with_double_fall"] >= 3
-    for move in ("light", "heavy", "low", "launcher", "air", "throw"):
+    assert total["with_domain"] >= 10
+    for move in ("light", "heavy", "low", "launcher", "air", "throw", "pull", "beam"):
         assert total[f"with_{move}_hit"] >= 10, move
 
 

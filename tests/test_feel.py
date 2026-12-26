@@ -16,13 +16,20 @@ BUTTONS = {
     "heavy": c.IN_HEAVY,
     "launcher": DOWN | c.IN_HEAVY,
     "throw": c.IN_THROW,
+    "pull": c.IN_SPECIAL,
+    "beam": DOWN | c.IN_SPECIAL,
+    "domain": c.IN_SUPER,
 }
+POWERS = ["pull", "beam", "domain"]
 NUMBERS = {
     "light": c.LIGHT,
     "low": c.LOW,
     "heavy": c.HEAVY,
     "launcher": c.LAUNCHER,
     "throw": c.THROW,
+    "pull": c.PULL,
+    "beam": c.BEAM,
+    "domain": c.DOMAIN,
 }
 ALLOWED = {
     ("light", "low"),
@@ -31,7 +38,7 @@ ALLOWED = {
     ("low", "heavy"),
     ("low", "launcher"),
     ("heavy", "launcher"),
-}
+} | {(first, power) for first in ("light", "low", "heavy") for power in POWERS}
 STRIKES = ["light", "low", "heavy", "launcher"]
 
 
@@ -145,10 +152,17 @@ def test_presses_do_not_grow_old_during_hitstop():
 
 
 def test_button_priority():
-    both = c.IN_THROW | c.IN_HEAVY | c.IN_LIGHT | c.IN_DASH
-    order = [(c.IN_THROW, c.THROW), (c.IN_HEAVY, c.HEAVY), (c.IN_LIGHT, c.LIGHT)]
+    both = c.IN_SUPER | c.IN_SPECIAL | c.IN_THROW | c.IN_HEAVY | c.IN_LIGHT | c.IN_DASH
+    order = [
+        (c.IN_SUPER, c.DOMAIN),
+        (c.IN_SPECIAL, c.PULL),
+        (c.IN_THROW, c.THROW),
+        (c.IN_HEAVY, c.HEAVY),
+        (c.IN_LIGHT, c.LIGHT),
+    ]
     for button, move in order:
         duel = Duel()
+        duel.a[c.METER] = RULES[c.R_METER_MAX]
         duel.tick(both)
         assert duel.a[c.MOVE] == move
         both &= ~button
@@ -161,6 +175,7 @@ def test_button_priority():
 @pytest.mark.parametrize("second", BUTTONS)
 def test_only_listed_cancels_work(first, second):
     duel = land(first)
+    duel.a[c.METER] = RULES[c.R_METER_MAX]
     duel.thaw()
     duel.tick(BUTTONS[second])
     started = duel.a[c.STATE_TICK] == 0 and duel.a[c.MOVE] == NUMBERS[second]
@@ -437,7 +452,8 @@ def test_events_are_replaced_each_tick_and_never_fill_the_list():
         kinds |= set(events[0, used, c.E_KIND].tolist())
     print(f"most events in one tick: {most}")
     assert most <= c.EVENT_SLOTS // 2
-    assert kinds == set(range(1, 13)) - {c.EV_THROW_CLASH} | (kinds & {c.EV_THROW_CLASH})
+    rare = {c.EV_THROW_CLASH, c.EV_DOMAIN_CLASH}
+    assert kinds | rare == set(range(1, 17))
 
 
 def test_round_events():

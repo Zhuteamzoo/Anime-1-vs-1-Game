@@ -47,6 +47,8 @@ def can_be_thrown(f, rules):
 def connects(attacker, defender, rules, moves):
     if not is_active(attacker, moves) or attacker[c.CONTACT] != c.NO_CONTACT:
         return False
+    if attacker[c.MOVE] == c.DOMAIN:
+        return False  # it touches nobody; sim/domain.py starts it
     if attacker[c.MOVE] == c.THROW:
         if not can_be_thrown(defender, rules):
             return False
@@ -88,6 +90,7 @@ def set_push(f, distance, ticks):
     f[c.PUSH] = distance
     f[c.PUSH_TICKS] = ticks
     f[c.PUSH_DONE] = 0
+    f[c.PULLED] = 0
 
 
 def apply_block(defender, data):
@@ -96,26 +99,40 @@ def apply_block(defender, data):
     defender[c.STUN] = data[c.M_BLOCK_STUN]
     defender[c.MOVE] = c.NO_MOVE
     defender[c.VX] = 0
-    set_push(defender, defender[c.SIDE] * data[c.M_PUSH], data[c.M_BLOCK_STUN])
+    set_push(defender, defender[c.SIDE] * data[c.M_BLOCK_PUSH], data[c.M_BLOCK_STUN])
 
 
-def apply_hit(p, attacker, defender, move, data, rules, events):
+def apply_hit(p, match, attacker, defender, move, moves, rules, events):
     """Damage and what the hit does to the defender. Returns the damage dealt."""
+    data = moves[attacker[c.TYPE], move]
     percent = max(100 - rules[c.R_SCALE_STEP] * defender[c.COMBO_HITS], rules[c.R_SCALE_FLOOR])
     damage = min(data[c.M_DAMAGE] * percent // 100, defender[c.HEALTH])
     defender[c.HEALTH] -= damage
     defender[c.COMBO_HITS] += 1
     defender[c.COMBO_DAMAGE] += damage
-    gain_meter(attacker, damage * rules[c.R_METER_DEALT], rules)
-    gain_meter(defender, damage * rules[c.R_METER_TAKEN], rules)
+    # Moves that cost meter earn none, and neither does the owner of an active domain.
+    if data[c.M_COST] == 0 and match[c.DOMAIN_OWNER] != c.PLAYER_1 + p:
+        gain_meter(attacker, damage * rules[c.R_METER_DEALT], rules)
+    if match[c.DOMAIN_OWNER] != c.PLAYER_1 + 1 - p:
+        gain_meter(defender, damage * rules[c.R_METER_TAKEN], rules)
+    if (
+        defender[c.STATE] == c.ATTACK
+        and defender[c.MOVE] >= c.PULL
+        and defender[c.STATE_TICK] < moves[defender[c.TYPE], defender[c.MOVE], c.M_STARTUP]
+    ):
+        add_fighter_event(events, c.EV_INTERRUPT, 1 - p, defender)
 
     was_airborne = is_airborne(defender)
     defender[c.STATE_TICK] = 0
     defender[c.MOVE] = c.NO_MOVE
     defender[c.VX] = 0
     defender[c.STUN] = 0
-    push_ticks = data[c.M_HIT_STUN] if data[c.M_HIT_STUN] > 0 else rules[c.R_KNOCK_PUSH_TICKS]
-    set_push(defender, defender[c.SIDE] * data[c.M_PUSH], push_ticks)  # away from the attacker
+    repeated = (defender[c.COMBO_MOVES] >> move) & 1
+    defender[c.COMBO_MOVES] |= 1 << move
+    stun = data[c.M_REPEAT_STUN] if repeated else data[c.M_HIT_STUN]
+    push_ticks = stun if stun > 0 else rules[c.R_KNOCK_PUSH_TICKS]
+    set_push(defender, defender[c.SIDE] * data[c.M_PUSH], push_ticks)
+    defender[c.PULLED] = 1 if data[c.M_PUSH] < 0 else 0
 
     if defender[c.HEALTH] == 0:
         defender[c.STATE] = c.DEFEATED
@@ -135,11 +152,11 @@ def apply_hit(p, attacker, defender, move, data, rules, events):
         add_fighter_event(events, c.EV_LAUNCH, p, defender)
     else:
         defender[c.STATE] = c.HIT_STUN
-        defender[c.STUN] = data[c.M_HIT_STUN]
+        defender[c.STUN] = stun
     return damage
 
 
-def land_attack(p, fighter, move, blocked, x, y, rules, moves, events):
+def land_attack(p, match, fighter, move, blocked, x, y, rules, moves, events):
     """Apply one attack that connected. Returns how long the fight freezes."""
     attacker = fighter[p]
     defender = fighter[1 - p]
@@ -148,7 +165,7 @@ def land_attack(p, fighter, move, blocked, x, y, rules, moves, events):
         apply_block(defender, data)
         add_event(events, c.EV_BLOCK, p, move, 0, x, y)
         return data[c.M_HITSTOP] * rules[c.R_BLOCK_STOP_PERCENT] // 100
-    damage = apply_hit(p, attacker, defender, move, data, rules, events)
+    damage = apply_hit(p, match, attacker, defender, move, moves, rules, events)
     add_event(events, c.EV_THROW if move == c.THROW else c.EV_HIT, p, move, damage, x, y)
     return data[c.M_HITSTOP]
 
@@ -186,10 +203,10 @@ def resolve_hits(match, fighter, buttons_0, buttons_1, rules, moves, events):
     if b_hits:
         b[c.CONTACT] = c.TOUCHED_BLOCK if a_blocked else c.TOUCHED_HIT
     if a_hits:
-        freeze = land_attack(0, fighter, a_move, b_blocked, a_x, a_y, rules, moves, events)
+        freeze = land_attack(0, match, fighter, a_move, b_blocked, a_x, a_y, rules, moves, events)
         match[c.FREEZE] = max(match[c.FREEZE], freeze)
     if b_hits:
-        freeze = land_attack(1, fighter, b_move, a_blocked, b_x, b_y, rules, moves, events)
+        freeze = land_attack(1, match, fighter, b_move, a_blocked, b_x, b_y, rules, moves, events)
         match[c.FREEZE] = max(match[c.FREEZE], freeze)
 
 

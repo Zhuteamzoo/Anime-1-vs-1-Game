@@ -20,6 +20,7 @@ def mirrored_view(match, fighter):
     for column in (c.PREV_INPUT, c.BUFFER_HELD):
         f[:, column] = mirror(f[:, column])
     m[c.WINS_1], m[c.WINS_2] = match[c.WINS_2], match[c.WINS_1]
+    m[c.DOMAIN_OWNER] = SWAPPED[int(match[c.DOMAIN_OWNER])]
     m[c.WINNER] = SWAPPED[int(match[c.WINNER])]
     m[c.ROUND_RESULT] = SWAPPED[int(match[c.ROUND_RESULT])]
     return m, f

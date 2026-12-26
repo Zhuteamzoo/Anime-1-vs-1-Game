@@ -52,6 +52,9 @@ class Demo:
         c.IN_DOWN | c.IN_HEAVY,
         c.IN_UP | c.IN_LIGHT,
         c.IN_THROW,
+        c.IN_SPECIAL,
+        c.IN_DOWN | c.IN_SPECIAL,
+        c.IN_SUPER,
         c.IN_DASH,
     )
 

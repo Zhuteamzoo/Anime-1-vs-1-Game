@@ -6,6 +6,8 @@ from sim.combat import can_be_struck, hitbox, hurtbox, is_active
 from sim.movement import body_height
 
 PLAYER_COLORS = ((0.86, 0.42, 0.22), (0.20, 0.55, 0.82))
+WINDUP = (1.0, 0.85, 0.35)
+DOMAIN_SHADE = (0.03, 0.0, 0.10, 0.6)
 BODY_OUTLINE = (1.0, 1.0, 1.0, 1.0)
 HURT_OUTLINE = (0.3, 1.0, 0.4, 1.0)
 HIT_OUTLINE = (1.0, 0.2, 0.2, 1.0)
@@ -27,6 +29,14 @@ def outline(rect, color):
     ]
 
 
+def domain_shade(match, fighter, size):
+    """Darkens the stage while a domain is starting or active."""
+    starting = (fighter[:, c.STATE] == c.ATTACK) & (fighter[:, c.MOVE] == c.DOMAIN)
+    if match[c.DOMAIN_OWNER] != c.NOBODY or starting.any():
+        return [((0, 0, *size), DOMAIN_SHADE)]
+    return []
+
+
 def fighter_rects(fighter, rules, moves, camera: int, show: set[str]):
     """fighter is one match's [2, columns] array. Returns a list of (rect, rgba)."""
     result = []
@@ -42,6 +52,11 @@ def fighter_rects(fighter, rules, moves, camera: int, show: set[str]):
             color = (0.55, 0.22, 0.22, 1.0)
         elif f[c.STATE] == c.GETTING_UP:  # cannot be hit
             color = (*base, 0.5)
+        elif f[c.STATE] == c.ATTACK and f[c.MOVE] in (c.BEAM, c.DOMAIN):
+            # Brightens through the windup, as a warning.
+            startup = int(moves[f[c.TYPE], f[c.MOVE], c.M_STARTUP])
+            glow = min(int(f[c.STATE_TICK]) / startup, 1.0) * 0.8 + 0.2
+            color = (*(v + (w - v) * glow for v, w in zip(base, WINDUP, strict=True)), 1.0)
         elif f[c.STATE] == c.LANDING:
             color = (*(v * 0.7 for v in base), 1.0)
         half = int(rules[c.R_BODY_WIDTH]) // 2
@@ -58,13 +73,13 @@ def fighter_rects(fighter, rules, moves, camera: int, show: set[str]):
         eye_x = x + w - 9 if f[c.FACING] > 0 else x + 4
         result.append(((eye_x, y + 5, 5, 4), (0.08, 0.06, 0.12, 1.0)))
 
-        if f[c.STATE] == c.ATTACK:
+        if f[c.STATE] == c.ATTACK and f[c.MOVE] != c.DOMAIN:
             strike = hitbox(f, rules, moves)
             if is_active(f, moves):
                 result.append((screen_rect(strike, camera), (*base, 1.0)))
             else:  # a short, faint limb shows the windup and recovery
                 x_, y_, w_, h_ = screen_rect(strike, camera)
-                short = w_ // 3
+                short = min(w_ // 3, 14)
                 start = x_ if f[c.FACING] > 0 else x_ + w_ - short
                 result.append(((start, y_, short, h_), (*base, 0.55)))
 

@@ -4,11 +4,18 @@ from sim import columns as c
 from sim.events import add_fighter_event
 from sim.movement import held_direction, is_free
 
+DASH_BIT = c.MOVE_COUNT  # dashing is not a move, so it gets the next bit
+ALL_ACTIONS = (1 << (c.MOVE_COUNT + 1)) - 1
+
 
 def update_buffer(f, buttons, rules, frozen):
     """Remember the newest press. Waiting presses do not grow old while the fight is frozen."""
     pressed = buttons & ~f[c.PREV_INPUT]  # holding a button does not repeat it
-    if pressed & c.IN_THROW:
+    if pressed & c.IN_SUPER:
+        button = c.IN_SUPER
+    elif pressed & c.IN_SPECIAL:
+        button = c.IN_SPECIAL
+    elif pressed & c.IN_THROW:
         button = c.IN_THROW
     elif pressed & c.IN_HEAVY:
         button = c.IN_HEAVY
@@ -39,6 +46,10 @@ def buffered_move(f):
     """The grounded move the waiting press asks for, or NO_MOVE."""
     button = f[c.BUFFER_BUTTON]
     down = f[c.BUFFER_HELD] & c.IN_DOWN
+    if button == c.IN_SUPER:
+        return c.DOMAIN
+    if button == c.IN_SPECIAL:
+        return c.BEAM if down else c.PULL
     if button == c.IN_THROW:
         return c.THROW
     if button == c.IN_HEAVY:
@@ -48,7 +59,34 @@ def buffered_move(f):
     return c.NO_MOVE
 
 
-def start_attack(p, f, move, events):
+def can_start(f, move, allowed, moves):
+    """allowed holds one bit per move, worked out for both fighters before either acts."""
+    return (
+        move != c.NO_MOVE
+        and (allowed >> move) & 1
+        and f[c.METER] >= moves[f[c.TYPE], move, c.M_COST]
+    )
+
+
+def allowed_moves(match, fighter, p):
+    """Everything, except what an active domain or a domain windup rules out."""
+    if match[c.DOMAIN_OWNER] == c.PLAYER_1 + 1 - p:
+        return 0  # the opponent's domain: no attack, power, throw or dash
+    allowed = ALL_ACTIONS
+    if (
+        match[c.DOMAIN_OWNER] != c.NOBODY
+        or in_domain_move(fighter[0])
+        or in_domain_move(fighter[1])
+    ):
+        allowed &= ~(1 << c.DOMAIN)
+    return allowed
+
+
+def in_domain_move(f):
+    return f[c.STATE] == c.ATTACK and f[c.MOVE] == c.DOMAIN
+
+
+def start_attack(p, f, move, moves, events):
     f[c.STATE] = c.ATTACK
     f[c.STATE_TICK] = 0
     f[c.MOVE] = move
@@ -57,6 +95,7 @@ def start_attack(p, f, move, events):
     f[c.CROUCHING] = 1 if move == c.LOW else 0
     if move != c.AIR:
         f[c.VX] = 0
+    f[c.METER] -= moves[f[c.TYPE], move, c.M_COST]
     clear_buffer(f)
     add_fighter_event(events, c.EV_MOVE, p, f)
 
@@ -81,14 +120,14 @@ def start_jump(p, f, direction, rules, events):
     add_fighter_event(events, c.EV_JUMP, p, f)
 
 
-def act_when_free(p, f, buttons, rules, events):
+def act_when_free(p, f, buttons, allowed, rules, moves, events):
     """Attack, then dash, jump, crouch, walk or stand."""
     f[c.FACING] = -f[c.SIDE]
     direction = held_direction(buttons)
     move = buffered_move(f)
-    if move != c.NO_MOVE:
-        start_attack(p, f, move, events)
-    elif f[c.BUFFER_BUTTON] == c.IN_DASH:
+    if can_start(f, move, allowed, moves):
+        start_attack(p, f, move, moves, events)
+    elif f[c.BUFFER_BUTTON] == c.IN_DASH and (allowed >> DASH_BIT) & 1:
         start_dash(p, f, rules, events)
     elif buttons & c.IN_UP:
         start_jump(p, f, direction, rules, events)
@@ -107,25 +146,26 @@ def act_when_free(p, f, buttons, rules, events):
             f[c.VX] = direction * rules[c.R_WALK_FORWARD if forward else c.R_WALK_BACK]
 
 
-def try_cancel(p, f, buttons, rules, moves, events):
+def try_cancel(p, f, buttons, allowed, rules, moves, events):
     """After a hit, an attack may become one of the moves listed in its data."""
-    allowed = moves[f[c.TYPE], f[c.MOVE], c.M_CANCELS]
+    listed = moves[f[c.TYPE], f[c.MOVE], c.M_CANCELS]
     move = buffered_move(f)
-    if move != c.NO_MOVE and (allowed >> move) & 1:
-        start_attack(p, f, move, events)
-    elif (allowed >> c.CANCEL_JUMP) & 1 and buttons & c.IN_UP:
+    if can_start(f, move, allowed & listed, moves):
+        start_attack(p, f, move, moves, events)
+    elif (listed >> c.CANCEL_JUMP) & 1 and buttons & c.IN_UP:
         start_jump(p, f, held_direction(buttons), rules, events)
 
 
-def choose_action(p, f, buttons, rules, moves, events):
+def choose_action(p, f, buttons, allowed, rules, moves, events):
     state = f[c.STATE]
     if is_free(f):
-        act_when_free(p, f, buttons, rules, events)
+        act_when_free(p, f, buttons, allowed, rules, moves, events)
     elif state == c.JUMP:
         # An air attack lasts until landing, so there is only ever one per jump.
-        if f[c.BUFFER_BUTTON] == c.IN_LIGHT or f[c.BUFFER_BUTTON] == c.IN_HEAVY:
-            start_attack(p, f, c.AIR, events)
+        pressed = f[c.BUFFER_BUTTON] == c.IN_LIGHT or f[c.BUFFER_BUTTON] == c.IN_HEAVY
+        if pressed and can_start(f, c.AIR, allowed, moves):
+            start_attack(p, f, c.AIR, moves, events)
     elif state == c.ATTACK and f[c.CONTACT] == c.TOUCHED_HIT:
-        try_cancel(p, f, buttons, rules, moves, events)
+        try_cancel(p, f, buttons, allowed, rules, moves, events)
     elif state == c.BLOCK_STUN:
         f[c.CROUCHING] = 1 if buttons & c.IN_DOWN else 0

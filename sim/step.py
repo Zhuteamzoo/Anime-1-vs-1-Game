@@ -4,8 +4,9 @@ Plain functions over whole-number arrays, so Numba can compile them later.
 """
 
 from sim import columns as c
-from sim.actions import choose_action, update_buffer
+from sim.actions import allowed_moves, choose_action, update_buffer
 from sim.combat import resolve_hits
+from sim.domain import cancel_double_start, update_domain
 from sim.events import add_event
 from sim.movement import advance_timers, apply_push, move_by_speed, separate, update_sides
 from sim.rounds import finish_tick, pause_tick
@@ -16,15 +17,21 @@ def fight_tick(match, fighter, buttons_0, buttons_1, rules, moves, events):
         add_event(events, c.EV_ROUND_START, 0, c.NO_MOVE, match[c.ROUND], 0, 0)
     start_0 = fighter[0, c.X]
     start_1 = fighter[1, c.X]
+    allowed_0 = allowed_moves(match, fighter, 0)
+    allowed_1 = allowed_moves(match, fighter, 1)
     for p in range(2):
+        buttons = buttons_0 if p == 0 else buttons_1
+        allowed = allowed_0 if p == 0 else allowed_1
         advance_timers(fighter[p], rules, moves)
-        choose_action(p, fighter[p], buttons_0 if p == 0 else buttons_1, rules, moves, events)
+        choose_action(p, fighter[p], buttons, allowed, rules, moves, events)
+    cancel_double_start(fighter, events)
     for p in range(2):
         move_by_speed(p, fighter[p], rules, events)
     apply_push(fighter, rules)
     separate(fighter, rules, start_0, start_1)
     update_sides(fighter)
     resolve_hits(match, fighter, buttons_0, buttons_1, rules, moves, events)
+    update_domain(match, fighter, rules, moves, events)
     finish_tick(match, fighter, rules, events)
 
 

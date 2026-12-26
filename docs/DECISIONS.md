@@ -245,3 +245,22 @@ Asked for by the user: Dash also works while jumping or double jumping. `RULES_V
 | No attack, jump or block during it. One air attack can follow. | The ground dash works the same way |
 | With no direction held it goes toward the opponent | The ground dash does too |
 | The player trapped in Event Horizon cannot do it | They cannot dash on the ground either |
+
+## Milestone 2, stage 3: presentation (25 December 2026)
+
+The user approved stage 2 as playing well, and gave a design for stage 3 that replaces the look in the brief.
+
+### Part 1: the character
+
+No rules changed, so `RULES_VERSION` stays 7 and the test matches were not recorded again.
+
+| Decision | Reason |
+| --- | --- |
+| A script poses a small skeleton and shades it; only the heads are placed by hand | Changing a pose is one line, and both jackets always match |
+| Player 2 wears a white jacket with a black shirt | Approved, so the two can be told apart |
+| Orbs are 5 pixels across and stay within 2 pixels of the body's edges | The user asked for them small and close |
+| Fists and feet end within 8 pixels of the attack's reach | A test checks this. Hitboxes still come only from the move data. |
+| When a round ends, anyone in the air is drawn dropping to the floor | The rules stop at that moment and would leave them hanging. Only the picture moves. |
+| Whoever is attacking is drawn in front | Keeps the attack readable when they overlap |
+
+The beam and the Restore glow are still plain stand-ins until part 2.

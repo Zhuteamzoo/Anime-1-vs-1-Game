@@ -119,7 +119,7 @@ Names are confirmed; looks are placeholders. Big Orb Guy and Chop Lord come firs
 
 | Order | Fighter | Style | Look | Weakness |
 | --- | --- | --- | --- | --- |
-| 1 | Big Orb Guy | Gravity mage who controls space | Teal coat, floating stone rings | Slow attacks up close |
+| 1 | Big Orb Guy | Gravity mage who controls space | Crimson hair, gold eyes, black jacket, three circling orbs | Slow attacks up close |
 | 2 | Chop Lord | Ranged blade fighter who pressures from afar | Rust-red armor, curved twin blades | Few escapes when cornered |
 | 3 | Bald Guy | Slow heavy hitter with one huge punch | Stocky bearded dockworker, oversized work gloves | Easy to interrupt |
 | 4 | Sigma Mogger | Summoner who fights with helpers | Smug lantern bearer in a long gray cloak | Weak when helpers are gone |

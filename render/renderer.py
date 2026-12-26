@@ -3,8 +3,9 @@
 import moderngl
 
 from render import match_hud
-from render.boxes import domain_shade, fighter_rects
+from render.boxes import domain_shade, effect_rects, outline_rects
 from render.camera import camera_left
+from render.fighters import Fighters
 from render.hud import FrameTimes, TextCache
 from render.particles import FLOOR_Y, Particles
 from render.shockwaves import MAX_WAVES, Shockwaves
@@ -18,8 +19,10 @@ BORDER = (0.02, 0.02, 0.035)
 
 
 class Renderer:
-    def __init__(self, ctx: moderngl.Context, shaders: dict[str, str]):
+    def __init__(self, ctx: moderngl.Context, shaders: dict[str, str], skin: dict):
         self.ctx = ctx
+        self.seconds = 0.0  # runs whatever keeps moving while the rules stand still
+        self.ended = 0.0  # how long the round has been over
         self.particles = Particles()
         self.waves = Shockwaves()
         self.text = TextCache(ctx)
@@ -44,6 +47,8 @@ class Renderer:
             ctx.program(shaders["sprite.vert"], shaders["sprite.frag"]), []
         )
         self.rect = ctx.vertex_array(ctx.program(shaders["sprite.vert"], shaders["rect.frag"]), [])
+        fighter_program = ctx.program(shaders["fighter.vert"], shaders["fighter.frag"])
+        self.fighters = Fighters(ctx, fighter_program, skin, GAME_SIZE)
         self.particle_buffer = ctx.buffer(reserve=self.particles.vertices.nbytes, dynamic=True)
         particle_program = ctx.program(shaders["particle.vert"], shaders["particle.frag"])
         self.particle_batch = ctx.vertex_array(
@@ -96,11 +101,16 @@ class Renderer:
         if not paused:
             self.particles.update(seconds)
             self.waves.update(seconds)
+            self.seconds += seconds
+            self.ended = 0.0 if match[c.PHASE] == c.FIGHT else self.ended + seconds
 
         effects = self.stress or self.waves.active > 0
         rects = domain_shade(match, fighter, GAME_SIZE)
-        rects += fighter_rects(shown, rules, moves, camera, self.show_boxes)
-        self._draw_scene(rects, camera, effects)
+        rects += effect_rects(shown, rules, moves, camera)
+        self._draw_background(rects, camera)
+        self.fighters.draw(match, shown, camera, self.seconds, self.ended, moves)
+        self._draw_rects(outline_rects(shown, rules, moves, camera, self.show_boxes), GAME_SIZE)
+        self._draw_particles(effects)
         self._draw_glow()
         self._draw_distortion(effects)
         self._draw_to_window(match, fighter, rules, paused, note, pixels)
@@ -113,7 +123,7 @@ class Renderer:
             program["u_color"] = color
             self.rect.render(moderngl.TRIANGLE_STRIP, vertices=4)
 
-    def _draw_scene(self, rects, camera: int, effects: bool) -> None:
+    def _draw_background(self, rects, camera: int) -> None:
         self.scene.use()
         self.ctx.disable(moderngl.BLEND)
         self.background.program["u_camera"] = camera
@@ -123,6 +133,7 @@ class Renderer:
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         self._draw_rects(rects, GAME_SIZE)
 
+    def _draw_particles(self, effects: bool) -> None:
         if effects:
             self.ctx.enable(moderngl.PROGRAM_POINT_SIZE)
             self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE
@@ -149,7 +160,7 @@ class Renderer:
         self.scene.color_attachments[0].use(0)
         self.glow_a.color_attachments[0].use(1)
         self.compose.program["u_waves"].write(self.waves.uniform())
-        # Plain boxes should not glow; the glow belongs to the effects.
+        # Fighters should not glow; the glow belongs to the effects.
         self.compose.program["u_glow_strength"] = 0.9 if effects else 0.0
         self.compose.render(moderngl.TRIANGLES, vertices=3)
 

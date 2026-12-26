@@ -1,5 +1,6 @@
 """Find and load files, both from source and inside the packaged app."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -17,5 +18,9 @@ def load_shaders() -> dict[str, str]:
     return {p.name: p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.[vf]*"))}
 
 
-def load_image(name: str) -> pygame.Surface:
-    return pygame.image.load(root() / "render" / "sprites" / name)
+def load_skin(name: str) -> dict:
+    """What skin.json says, plus one sprite sheet per player under "sheets"."""
+    folder = root() / "skins" / name
+    skin = json.loads((folder / "skin.json").read_text(encoding="utf-8"))
+    skin["sheets"] = [pygame.image.load(folder / f"player_{p}.png") for p in (1, 2)]
+    return skin

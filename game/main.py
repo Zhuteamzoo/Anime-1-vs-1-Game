@@ -22,6 +22,7 @@ from sim.step import step
 from sim.tables import build
 
 TITLE = "Fighting Game Test"
+SKIN = "big_orb_guy"
 MIN_FRAME_SECONDS = 0.004  # stops a hidden window, which has no refresh wait, from spinning
 BOX_KEYS = {pygame.K_1: "body", pygame.K_2: "hurt", pygame.K_3: "hit"}
 
@@ -100,7 +101,7 @@ def main() -> int:
     args = parse_args()
     pygame.init()
     window = GameWindow(TITLE, (GAME_WIDTH * 2, GAME_HEIGHT * 2), (GAME_WIDTH, GAME_HEIGHT))
-    renderer = Renderer(window.ctx, resources.load_shaders())
+    renderer = Renderer(window.ctx, resources.load_shaders(), resources.load_skin(SKIN))
     if args.fullscreen:
         window.toggle_fullscreen()
 

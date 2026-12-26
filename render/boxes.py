@@ -1,4 +1,4 @@
-"""The two coloured boxes, their attacks and the debug outlines, as rectangles."""
+"""Plain rectangles: the debug outlines, the domain shade and simple effects."""
 
 from render.particles import FLOOR_Y
 from sim import columns as c
@@ -58,61 +58,26 @@ def heal_glow(body, charge: float):
     return layers
 
 
-def fighter_rects(fighter, rules, moves, camera: int, show: set[str]):
-    """fighter is one match's [2, columns] array. Returns a list of (rect, rgba)."""
+def effect_rects(fighter, rules, moves, camera: int):
+    """Plain stand-ins for the beam and the Restore glow, drawn behind the fighters."""
     result = []
-    for p in range(2):
-        f = fighter[p]
-        base = PLAYER_COLORS[p]
-        color = (*base, 1.0)
-        if f[c.STATE] == c.HIT_STUN:
-            color = (1.0, 0.93, 0.85, 1.0) if f[c.STATE_TICK] < 4 else (0.55, 0.22, 0.22, 1.0)
-        elif f[c.STATE] == c.BLOCK_STUN:
-            color = (*(v * 0.45 + 0.35 for v in base), 1.0)
-        elif f[c.STATE] in (c.LAUNCHED, c.DOWN):
-            color = (0.55, 0.22, 0.22, 1.0)
-        elif f[c.STATE] == c.GETTING_UP:  # cannot be hit
-            color = (*base, 0.5)
-        elif f[c.STATE] == c.ATTACK and f[c.MOVE] in (c.BEAM, c.DOMAIN):
-            # Brightens through the windup, as a warning.
-            startup = int(moves[f[c.TYPE], f[c.MOVE], c.M_STARTUP])
-            glow = min(int(f[c.STATE_TICK]) / startup, 1.0) * 0.8 + 0.2
-            color = (*(v + (w - v) * glow for v, w in zip(base, WINDUP, strict=True)), 1.0)
-        elif f[c.STATE] == c.LANDING:
-            color = (*(v * 0.7 for v in base), 1.0)
-        half = int(rules[c.R_BODY_WIDTH]) // 2
+    for f in fighter:
         charge = heal_charge(f, moves)
-        height = int(body_height(f, rules))
-        feet = f[c.Y]
-        if f[c.STATE] == c.DEFEATED:  # lies on the floor, even if beaten mid-jump
-            feet = 0
-            height //= 4
-        elif f[c.STATE] == c.DOWN:
-            height //= 3
-        body = screen_rect((f[c.X] - half, f[c.X] + half, feet, feet + height), camera)
         if charge > 0:
-            result += heal_glow(body, charge)
-            color = (
-                *(v + (w - v) * charge * 0.6 for v, w in zip(base, HEAL_GLOW, strict=True)),
-                1.0,
-            )
-        result.append((body, color))
-        x, y, w, _ = body
-        eye_x = x + w - 9 if f[c.FACING] > 0 else x + 4
-        result.append(((eye_x, y + 5, 5, 4), (0.08, 0.06, 0.12, 1.0)))
+            half = int(rules[c.R_BODY_WIDTH]) // 2
+            box = (f[c.X] - half, f[c.X] + half, f[c.Y], f[c.Y] + body_height(f, rules))
+            result += heal_glow(screen_rect(box, camera), charge)
+        if f[c.MOVE] == c.BEAM and is_active(f, moves):
+            result.append((screen_rect(hitbox(f, rules, moves), camera), (*WINDUP, 1.0)))
+    return result
 
-        if f[c.STATE] == c.ATTACK and f[c.MOVE] not in (c.RESTORE, c.DOMAIN):
-            strike = hitbox(f, rules, moves)
-            if is_active(f, moves):
-                result.append((screen_rect(strike, camera), (*base, 1.0)))
-            else:  # a short, faint limb shows the windup and recovery
-                x_, y_, w_, h_ = screen_rect(strike, camera)
-                short = min(w_ // 3, 14)
-                start = x_ if f[c.FACING] > 0 else x_ + w_ - short
-                result.append(((start, y_, short, h_), (*base, 0.55)))
 
+def outline_rects(fighter, rules, moves, camera: int, show: set[str]):
+    """The body, hurt and hit boxes chosen with keys 1 to 3."""
+    result = []
+    for f in fighter:
         if "body" in show:
-            result += outline(body, BODY_OUTLINE)
+            result += outline(screen_rect(hurtbox(f, rules), camera), BODY_OUTLINE)
         if "hurt" in show and can_be_struck(f, rules):
             result += outline(screen_rect(hurtbox(f, rules), camera), HURT_OUTLINE)
         if "hit" in show and is_active(f, moves):

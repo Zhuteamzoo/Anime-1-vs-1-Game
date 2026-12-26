@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from helpers import CONFIG, MOVES, RULES, UNIT, Duel
 
-from render.boxes import HEAL_GLOW, fighter_rects, screen_rect
+from render.boxes import HEAL_GLOW, effect_rects, screen_rect
 from render.camera import camera_left
 from render.particles import COUNT, Particles
 from render.shockwaves import DURATION, MAX_WAVES, Shockwaves
@@ -92,7 +92,7 @@ def test_a_green_glow_grows_only_while_restore_charges():
     duel.a[c.METER] = RULES[c.R_METER_MAX]
 
     def green():
-        rects = fighter_rects(duel.fighter[0], RULES, MOVES, 0, set())
+        rects = effect_rects(duel.fighter[0], RULES, MOVES, 0)
         return [rect[2] for rect, color in rects if color[:3] == HEAL_GLOW]
 
     assert not green()

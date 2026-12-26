@@ -36,6 +36,7 @@ uv lives in `~/.local/bin`, which may not be on the PATH. Run everything from th
 | Test the combo search (slow, not in the normal run) | `uv run pytest -m slow` |
 | Check code | `uv run ruff check . && uv run ruff format --check .` |
 | Package | `uv run pyinstaller --noconfirm tools/game.spec` (writes `dist/Fighting Game Test.app`) |
+| Draw Big Orb Guy again | `uv run python -m tools.draw_big_orb_guy` (after changing a pose; writes `skins/big_orb_guy`) |
 | Check move data | `uv run python -m tools.check_data` |
 | Verify replays | `uv run python -m tools.verify_replays tests/replays` |
 | Search for the strongest combo | `uv run python -m tools.search_combos` |
@@ -71,6 +72,7 @@ Shared keys: 1 2 3 body, hurt and hit boxes, P pause, O step, R new match, Space
 | `data` | Move tables, stats, hitboxes | Nothing |
 | `game` | Main loop, menus, input, match flow | `sim`, `render`, `audio`, `ai` |
 | `render` | Sprites, camera, particles, shaders | `sim` state, read only |
+| `skins` | One folder per fighter: name, sprite sheets and sounds. No code. | Nothing |
 | `audio` | Music and sound effects | `sim` events, read only |
 | `ai` | Bots, observations, NumPy policy runner | `sim` |
 | `training` | PPO, opponent pool, evaluation | `sim`, `ai` |

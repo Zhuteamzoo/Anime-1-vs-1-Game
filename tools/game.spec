@@ -11,7 +11,7 @@ analysis = Analysis(
     datas=[
         (str(ROOT / "data" / "combat.json"), "data"),
         (str(ROOT / "render" / "shaders"), "render/shaders"),
-        (str(ROOT / "render" / "sprites"), "render/sprites"),
+        (str(ROOT / "skins"), "skins"),
     ],
     hiddenimports=["glcontext"],  # ModernGL loads this by name while running
     excludes=["tkinter", "pytest", "pydantic"],

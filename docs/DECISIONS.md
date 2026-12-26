@@ -348,3 +348,11 @@ The third benchmark ran the same build, unchanged, and passed: no frames over 12
 | 3, the same as run 2 | 5.5 ms | 7.4 ms | 10.0 ms | 0 of 3,600 | Passed |
 
 The step that collects window and keyboard events caused the worst frame in both run 2 (24.5 ms) and run 3 (5.7 ms). It normally takes about 0.1 ms. The cause is not known.
+
+## The full combo search is no longer required (25 December 2026)
+
+| Decision | Reason |
+| --- | --- |
+| Milestone 2 can pass without the full combo search. It is run only if the user asks. | The user decided this is a casual game and does not need it |
+
+What this leaves unchecked: the search last passed at `f2bc655` (strongest combo 314, ceiling 359). Since then the air dash was added and Collapse Beam went from 250 to 280 damage, so nothing has confirmed that every combo stays under half of health. The search tool stays in the project.

@@ -405,13 +405,13 @@ def test_knockdown_is_safe_for_30_plus_12_ticks():
 
 def test_meter_gain_is_exact():
     duel = land("light")
-    assert duel.a[c.METER] / c.METER_UNITS == 40 / 8
-    assert duel.b[c.METER] / c.METER_UNITS == 40 / 10
+    assert duel.a[c.METER] / c.METER_UNITS == 40 / 4
+    assert duel.b[c.METER] / c.METER_UNITS == 40 / 5
     duel.thaw()
     duel.tick(DOWN | c.IN_LIGHT)
     duel.until(c.EV_HIT)
-    assert duel.a[c.METER] * 8 == (40 + 45) * c.METER_UNITS  # no part of a point is lost
-    assert duel.b[c.METER] * 10 == (40 + 45) * c.METER_UNITS
+    assert duel.a[c.METER] * 4 == (40 + 45) * c.METER_UNITS  # no part of a point is lost
+    assert duel.b[c.METER] * 5 == (40 + 45) * c.METER_UNITS
 
 
 def test_blocking_gives_no_meter_and_meter_stops_at_100():
@@ -442,7 +442,8 @@ def test_events_are_replaced_each_tick_and_never_fill_the_list():
     fresh = match.copy(), fighter.copy()
     events = new_events(1)
     most, kinds = 0, set()
-    for row in random_inputs(5, 20_000):
+    inputs = np.concatenate([random_inputs(seed, 20_000) for seed in (5, 6, 7)])
+    for row in inputs:
         if match[0, c.PHASE] == c.OVER:
             match[:], fighter[:] = fresh
         step(match, fighter, events, row[None], RULES, MOVES)

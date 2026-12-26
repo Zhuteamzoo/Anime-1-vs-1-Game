@@ -1,4 +1,4 @@
-"""Two local players, a best-of-three match, and the Milestone 0 effects for stress tests."""
+"""Two local players, first to three rounds, and the Milestone 0 effects for stress tests."""
 
 import argparse
 import gc

@@ -15,12 +15,15 @@ def knock_out(duel, loser):
     duel.tick(count=5)
 
 
-def test_two_round_wins_end_the_match():
+def test_three_round_wins_end_the_match():
     duel = Duel()
-    knock_out(duel, loser=2)
-    assert (duel.m[c.PHASE], duel.m[c.ROUND_RESULT], duel.m[c.WINS_1]) == (c.PAUSE, c.PLAYER_1, 1)
-    duel.tick(count=PAUSE)
-    assert (duel.m[c.PHASE], duel.m[c.ROUND], duel.b[c.HEALTH]) == (c.FIGHT, 2, 1000)
+    for wins in (1, 2):
+        knock_out(duel, loser=2)
+        assert (duel.m[c.PHASE], duel.m[c.ROUND_RESULT]) == (c.PAUSE, c.PLAYER_1)
+        assert duel.m[c.WINS_1] == wins
+        duel.tick(count=PAUSE)
+        assert (duel.m[c.PHASE], duel.m[c.ROUND]) == (c.FIGHT, wins + 1)
+        assert duel.b[c.HEALTH] == 1000
     knock_out(duel, loser=2)
     assert (duel.m[c.PHASE], duel.m[c.WINNER]) == (c.OVER, c.PLAYER_1)
     frozen = duel.fighter.copy()
@@ -37,28 +40,42 @@ def test_time_runs_out_and_more_health_wins():
     assert (duel.m[c.PHASE], duel.m[c.ROUND_RESULT]) == (c.PAUSE, c.PLAYER_1)
 
 
-def test_equal_health_at_time_is_a_draw_and_five_draws_end_the_match():
+def test_equal_health_at_time_is_a_draw_and_seven_draws_end_the_match():
     duel = Duel()
-    for number in range(1, 6):
+    for number in range(1, 8):
         assert duel.m[c.ROUND] == number
         duel.m[c.TIMER] = 1
         duel.tick()
         assert duel.m[c.ROUND_RESULT] == c.DRAW
         assert duel.m[c.WINS_1] == duel.m[c.WINS_2] == 0
-        if number < 5:
+        if number < 7:
             duel.tick(count=PAUSE)
     assert (duel.m[c.PHASE], duel.m[c.WINNER]) == (c.OVER, c.DRAW)
 
 
-def test_one_win_after_five_rounds_is_still_a_draw():
+def test_two_draws_still_leave_room_for_a_winner():
     duel = Duel()
+    for _ in range(2):
+        duel.m[c.TIMER] = 1
+        duel.tick(count=1 + PAUSE)
+    for loser in (1, 2, 1, 2):
+        knock_out(duel, loser)
+        duel.tick(count=PAUSE)
+    assert (duel.m[c.PHASE], duel.m[c.ROUND]) == (c.FIGHT, 7)
     knock_out(duel, loser=2)
-    duel.tick(count=PAUSE)
-    for _ in range(4):
+    assert (duel.m[c.PHASE], duel.m[c.WINNER]) == (c.OVER, c.PLAYER_1)
+
+
+def test_two_wins_after_seven_rounds_is_still_a_draw():
+    duel = Duel()
+    for _ in range(2):
+        knock_out(duel, loser=2)
+        duel.tick(count=PAUSE)
+    for _ in range(5):
         duel.m[c.TIMER] = 1
         duel.tick()
         duel.tick(count=PAUSE)
-    assert (duel.m[c.PHASE], duel.m[c.WINNER], duel.m[c.WINS_1]) == (c.OVER, c.DRAW, 1)
+    assert (duel.m[c.PHASE], duel.m[c.WINNER], duel.m[c.WINS_1]) == (c.OVER, c.DRAW, 2)
 
 
 def test_both_falling_on_the_same_tick_is_a_draw():

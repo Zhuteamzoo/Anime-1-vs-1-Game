@@ -59,7 +59,7 @@ Timings are in ticks and distances in pixels. The plan already sets damage and t
 - **Knockdown:** 30 ticks down and 12 getting up. They cannot be hit during either.
 - **Air attack:** must be blocked standing. It ends on landing, followed by 4 ticks of landing recovery.
 - **Throw:** misses anyone who is airborne, stunned or knocked down. If both throws connect on the same tick, the fighters push apart with no damage.
-- **Power meter:** starts at 0 and carries over between rounds. Gain 1 per 8 damage dealt and 1 per 10 damage taken. Moves that cost meter give their user none. Store it finely enough that small hits are not rounded away. It is spent when the windup starts, so an interrupted power is lost.
+- **Power meter:** starts at 0 and carries over between rounds. Gain 1 per 4 damage dealt and 1 per 5 damage taken. Moves that cost meter give their user none. Store it finely enough that small hits are not rounded away. It is spent when the windup starts, so an interrupted power is lost.
 - **Collapse Beam:** can be blocked or jumped. Any hit during the windup stops it.
 - **Event Horizon:** starts with a 30-tick freeze, and any hit during its windup stops it. For 180 ticks the opponent can move, jump and block, but cannot start an attack, power, throw or dash. An attack already under way finishes. The user gains no meter while it is active.
 - **One domain at a time:** Super does nothing while a domain is active. If both would start on the same tick, they cancel out and both meters are spent. A domain ends with the round.

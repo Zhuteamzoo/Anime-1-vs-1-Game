@@ -3,8 +3,8 @@
   "match": {
     "health": 1000,
     "round_ticks": 3600,
-    "wins_needed": 2,
-    "max_rounds": 5,
+    "wins_needed": 3,
+    "max_rounds": 7,
     "intermission_ticks": 120
   },
   "movement": {
@@ -28,7 +28,7 @@
   },
   "knockdown": { "down_ticks": 30, "get_up_ticks": 12, "push_ticks": 20 },
   "throw_clash_push": 30,
-  "meter": { "max": 100, "damage_dealt_per_point": 8, "damage_taken_per_point": 10 },
+  "meter": { "max": 100, "damage_dealt_per_point": 4, "damage_taken_per_point": 5 },
   "domain_ticks": 180,
   "fighters": [
     {

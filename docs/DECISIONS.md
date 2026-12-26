@@ -177,3 +177,19 @@ A forgiving input window, turning a Heavy into a Launcher if Down arrives up to 
 - As in stage 1, the air part is sampled, so a real combo could beat 362, but not 383.
 
 The first version of this search was stopped after 58 minutes. It replayed everything after a state each time it reached that state with more damage. It now plays each state once and adds damage up afterwards. It also treats mirror images as equal, and ignores a wall when nobody can still be moved into it, which is exact to within 1/256 pixel. No moves or starting places were removed. Tests compare the shortcuts with the full search on smaller move data and get the same answers.
+
+### Changes after playing stage 2 (25 December 2026)
+
+Both were asked for by the user. `RULES_VERSION` is now 4 and the 100 test matches were recorded again.
+
+| Setting | Before | Now |
+| --- | --- | --- |
+| Round wins needed for the match | 2 | 3 |
+| Most rounds in a match | 5 | 7 |
+| Meter from damage dealt | 1 per 8 | 1 per 4 |
+| Meter from damage taken | 1 per 10 | 1 per 5 |
+
+- The limit of seven rounds was not asked for, but follows from the first change. It keeps two spare rounds for draws, as before. With five, a single drawn round could end a match before anyone reached three wins.
+- Costs and the other meter rules are unchanged. Dealing 200 damage now pays for Collapse Beam, and 400 pays for Event Horizon.
+- Matches can now last up to about seven minutes of fighting, plus freezes and pauses.
+- Combo search rerun in 3 minutes 55 seconds: strongest found 362, ceiling 383, none endless. This is the same as before, because meter does not change what can combo.

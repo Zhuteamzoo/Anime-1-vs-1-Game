@@ -8,14 +8,14 @@ Build a Mac-first Python game in eight milestones: prove the renderer, build the
 
 | Decision | Choice | Why, and what it costs |
 | --- | --- | --- |
-| Game style | Grounded 1v1 fighter with health bars, best of three rounds | Smash is the look only, so there are no platforms or ring-outs. A flat stage is also easier for the AI to learn. |
+| Game style | Grounded 1v1 fighter with health bars, first to three round wins | Smash is the look only, so there are no platforms or ring-outs. A flat stage is also easier for the AI to learn. |
 | Look | Chunky pixel art, bright colors, big readable effects | Small sprites are quick to make and swap. Fine facial detail is lost. |
 | Engine | pygame-ce for window, input and sound, with ModernGL for drawing | Stays in Python and puts effects on the graphics card. You maintain a few shaders. |
 | AI method | PPO with self-play, not DQN | Self-play opponents keep changing, which makes DQN’s stored experience go stale. PPO needs more game steps, so the simulation must be fast. |
 | First release | Mac app for Apple silicon | It matches your computer. Windows needs its own build later. |
 | iPhone | Out of scope for version 1 | There is no well-supported route from this stack. It would mean rebuilding the drawing and input layers in an engine such as Godot. |
 
-Health bars and best-of-three rounds are confirmed. The engine, the AI method and the other numbers below are recommendations. Change any of them before milestone 1 and the cost is low.
+Health bars and first-to-three rounds are confirmed. The engine, the AI method and the other numbers below are recommendations. Change any of them before milestone 1 and the cost is low.
 
 ## Tools and versions
 
@@ -98,9 +98,9 @@ The full roster is five original fighters. Version 1 has the first two, one flat
 
 | Setting | Starting value |
 | --- | --- |
-| Match | Best of three rounds, 60 seconds each |
+| Match | First to three round wins, 60 seconds a round, at most seven rounds |
 | Health | 1,000 |
-| Power meter | 0 to 100, gained by dealing and taking damage |
+| Power meter | 0 to 100. Gain 1 per 4 damage dealt and 1 per 5 damage taken |
 | Stage width | 960 game pixels, two screens wide |
 | Input buffer | 6 ticks (100 ms), so slightly early presses still count |
 | Hitstop | 6 ticks on light hits, 10 on heavy, 16 on supers |

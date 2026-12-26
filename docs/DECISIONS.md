@@ -338,3 +338,13 @@ The first 60-second benchmark of the packaged app missed the 12 ms limit: 3 of 3
 Nothing looks different: 2,973 frames, covering every power, reduced flashes and stress mode, were identical pixel for pixel before and after.
 
 The second benchmark, with these changes, also missed: 1 of 3,599 frames went over. The average was 5.5 ms, 99% of frames took 7.4 ms or less, and the worst took 29.1 ms. In that frame, 24.5 ms went on collecting window and keyboard events from macOS, and 4.6 ms on drawing and the graphics card. What held it up is not known. No effects were cut, and the frame time check is still open.
+
+The third benchmark ran the same build, unchanged, and passed: no frames over 12 ms in 3,600.
+
+| Run (25 December 2026) | Average | 99% within | Worst | Over 12 ms | Result |
+| --- | --- | --- | --- | --- | --- |
+| 1, before the speedups | 6.6 ms | 10.5 ms | 12.8 ms | 3 of 3,600 | Missed |
+| 2, with the speedups | 5.5 ms | 7.4 ms | 29.1 ms | 1 of 3,599 | Missed |
+| 3, the same as run 2 | 5.5 ms | 7.4 ms | 10.0 ms | 0 of 3,600 | Passed |
+
+The step that collects window and keyboard events caused the worst frame in both run 2 (24.5 ms) and run 3 (5.7 ms). It normally takes about 0.1 ms. The cause is not known.
